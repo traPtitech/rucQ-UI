@@ -5,16 +5,18 @@ import MarkdownPreview from '@/components/markdown/MarkdownPreview.vue'
 import AnswersDialog from '@/components/information/AnswersDialog.vue'
 import { computed } from 'vue'
 import { getDayString } from '@/utils/date'
+import type { AnswerValue } from './questionAnswer'
 
 type QuestionGroup = components['schemas']['QuestionGroupResponse']
 type Question = components['schemas']['QuestionResponse']
 
-type AnswerData = { id?: number; value?: number | string | number[] }
+type AnswerData = { id?: number; value?: AnswerValue }
 
 const props = defineProps<{
   questionGroup: QuestionGroup
   answersMap: Record<number, AnswerData>
   allChecked: boolean
+  isSaving: boolean
   isAnswered: boolean
   getQuestionUnits: (questions: Question[]) => {
     size: 1 | 2
@@ -28,19 +30,12 @@ const emit = defineEmits<{
   'update:answer': [
     {
       questionId: number
-      value: string | number | number[]
+      value: AnswerValue | null | undefined
     },
   ]
 }>()
 
 const questionUnits = computed(() => props.getQuestionUnits(props.questionGroup.questions))
-
-// 各設問の v-model 用 computed（親に更新を委譲）
-const answerModel = (questionId: number) =>
-  computed({
-    get: () => props.answersMap[questionId]!.value,
-    set: (v) => emit('update:answer', { questionId, value: v! }),
-  })
 </script>
 
 <template>
@@ -74,10 +69,9 @@ const answerModel = (questionId: number) =>
               v-for="question in unit.questions"
               :key="question.id"
               :question="question"
-              :value="answerModel(question.id).value"
-              @update:value="
-                (v) => emit('update:answer', { questionId: question.id, value: v as any })
-              "
+              :value="props.answersMap[question.id]?.value"
+              :has-saved-answer="props.answersMap[question.id]?.id !== undefined"
+              @update:value="(value) => emit('update:answer', { questionId: question.id, value })"
             />
           </div>
           <question-edit-field
@@ -85,10 +79,9 @@ const answerModel = (questionId: number) =>
             v-else
             :key="question.id"
             :question="question"
-            :value="answerModel(question.id).value"
-            @update:value="
-              (v) => emit('update:answer', { questionId: question.id, value: v as any })
-            "
+            :value="props.answersMap[question.id]?.value"
+            :has-saved-answer="props.answersMap[question.id]?.id !== undefined"
+            @update:value="(value) => emit('update:answer', { questionId: question.id, value })"
           />
         </div>
       </div>
@@ -100,7 +93,7 @@ const answerModel = (questionId: number) =>
         variant="flat"
         color="primary"
         :class="$style.save"
-        :disabled="!props.allChecked"
+        :disabled="!props.allChecked || props.isSaving"
         @click="emit('save')"
       >
         <span class="font-weight-medium">保存</span>

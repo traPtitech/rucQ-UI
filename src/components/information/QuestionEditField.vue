@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import type { components } from '@/api/schema'
+import { getAnswerError, type AnswerValue } from './questionAnswer'
 
 type Question = components['schemas']['QuestionResponse']
 
-defineProps<{ question: Question }>()
-const value = defineModel<string | number | number[]>('value')
+const props = defineProps<{ question: Question; hasSavedAnswer: boolean }>()
+const value = defineModel<AnswerValue | null>('value')
 
-// 必須バリデーション関数（undefined / null のみエラー）
-const requiredRule = (v: unknown) => (v === undefined || v === null ? '必須項目です' : true)
+const answerRule = (value: AnswerValue | null | undefined) =>
+  getAnswerError(props.question, value, props.hasSavedAnswer) ?? true
 </script>
 
 <!-- prettier-ignore -->
@@ -17,7 +18,7 @@ const requiredRule = (v: unknown) => (v === undefined || v === null ? '必須項
     v-model="(value as string)"
     :label="question.title"
     :messages="[question.description ?? '']"
-    :rules="[requiredRule]"
+    :rules="[answerRule]"
     :disabled="!question.isOpen"
     variant="underlined"
   ></v-text-field>
@@ -26,7 +27,7 @@ const requiredRule = (v: unknown) => (v === undefined || v === null ? '必須項
     v-model="(value as number)"
     :label="question.title"
     :messages="[question.description ?? '']"
-    :rules="[requiredRule]"
+    :rules="[answerRule]"
     :disabled="!question.isOpen"
     variant="underlined"
     control-variant="hidden"
@@ -36,7 +37,7 @@ const requiredRule = (v: unknown) => (v === undefined || v === null ? '必須項
     v-model="(value as number)"
     :label="question.title"
     :messages="[question.description ?? '']"
-    :rules="[requiredRule]"
+    :rules="[answerRule]"
     :disabled="!question.isOpen"
     variant="underlined"
     :items="question.options"
@@ -48,7 +49,7 @@ const requiredRule = (v: unknown) => (v === undefined || v === null ? '必須項
     v-model="(value as number[])"
     :label="question.title"
     :messages="[question.description ?? '']"
-    :rules="[requiredRule]"
+    :rules="[answerRule]"
     :disabled="!question.isOpen"
     variant="underlined"
     multiple

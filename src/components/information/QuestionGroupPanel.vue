@@ -7,10 +7,12 @@ import QuestionGroupEditor from '@/components/information/QuestionGroupEditor.vu
 import QuestionGroupViewer from '@/components/information/QuestionGroupViewer.vue'
 import { useMutation, useQueryClient } from '@tanstack/vue-query'
 import { qk } from '@/api/queries/keys'
+import { getAnswerError, type AnswerValue } from './questionAnswer'
 
 type QuestionGroup = components['schemas']['QuestionGroupResponse']
 type Question = components['schemas']['QuestionResponse']
 type Camp = components['schemas']['CampResponse']
+type AnswerRequest = components['schemas']['AnswerRequest']
 
 const queryClient = useQueryClient()
 
@@ -48,7 +50,7 @@ const getMyAnswers = async () => {
 }
 
 // Vuetify の v-select に対応した形式で回答を保存する
-type AnswerData = { id?: number; value?: number | string | number[] }
+type AnswerData = { id?: number; value?: AnswerValue }
 const answersMap = reactive<Record<number, AnswerData>>({})
 const originalMap = reactive<Record<number, AnswerData>>({})
 
@@ -72,8 +74,8 @@ const refreshAnswersMap = async () => {
   }
 
   const myAnswers = await getMyAnswers()
+  isAnswered.value = myAnswers.length > 0
   for (const answer of myAnswers) {
-    isAnswered.value = true // すでに回答済み
     switch (answer.type) {
       case 'free_text': {
         answersMap[answer.questionId] = { id: answer.id, value: answer.content }
@@ -99,11 +101,6 @@ const refreshAnswersMap = async () => {
 
   // originalMap にディープコピーを追加
   Object.assign(originalMap, structuredClone(toRaw(answersMap)))
-
-  if (!isAnswered.value && isOperable.value) {
-    // まだ回答が一つも存在せず、かつ操作可能な場合デフォルトで編集モードにする
-    inEditMode.value = true
-  }
 
   isReady.value = true
 }
@@ -136,18 +133,17 @@ const getQuestionUnits = (questions: Question[]): { size: 1 | 2; questions: Ques
   return units
 }
 
-// すべての質問に適切な回答が与えられているか
-const allChecked = computed(() => {
-  let result = true
-  for (const question of props.questionGroup.questions) {
+const allChecked = computed(() =>
+  props.questionGroup.questions.every((question) => {
     const answer = answersMap[question.id]
-    if (answer?.value === undefined) {
-      result = false // multiple の [], free_text の '' は falsy だが回答済みとみなす
-      break
-    }
-  }
-  return result
-})
+    return getAnswerError(question, answer?.value, answer?.id !== undefined) === undefined
+  }),
+)
+
+const updateAnswer = (questionId: number, value: AnswerValue | null | undefined) => {
+  const answer = (answersMap[questionId] ??= {})
+  answer.value = value ?? undefined
+}
 
 // 回答受付中の質問が 1 つ以上存在するか。もし false ならばそもそも編集モードに入れない
 const isEditable = computed(
@@ -155,16 +151,16 @@ const isEditable = computed(
 )
 
 // 回答が変更されたかどうかを判定
-const isAnswerChanged = (questionId: number) => {
-  const current = answersMap[questionId]!
-  const original = originalMap[questionId]!
+const isAnswerChanged = (questionId: number, current: AnswerValue) => {
+  const original = originalMap[questionId]?.value
 
-  if (Array.isArray(current.value) && Array.isArray(original.value)) {
-    if (current.value.length !== original.value.length) return true
-    return current.value.some((val, index) => val !== (original.value as number[])[index])
-  } else {
-    return current.value !== original.value
+  if (Array.isArray(current) && Array.isArray(original)) {
+    return (
+      current.length !== original.length ||
+      current.some((value, index) => value !== original[index])
+    )
   }
+  return current !== original
 }
 
 // 編集を終了
@@ -174,7 +170,7 @@ const quitEditMode = async () => {
 }
 
 // 回答の更新
-const getAnswerBody = (question: Question, value: string | number | number[]) => {
+const getAnswerBody = (question: Question, value: AnswerValue): AnswerRequest => {
   switch (question.type) {
     case 'free_text':
       return { questionId: question.id, type: question.type, content: value as string } as const
@@ -194,27 +190,40 @@ const getAnswerBody = (question: Question, value: string | number | number[]) =>
 // 回答の更新
 const saveAnswersMutation = useMutation({
   mutationFn: async () => {
-    if (isAnswered.value) {
-      // 変更された回答の PUT を並列実行
-      const updatePromises = props.questionGroup.questions
-        .filter((question: Question) => isAnswerChanged(question.id))
-        .map(async (question) => {
-          const answer = answersMap[question.id]!
-          const resp = await apiClient.PUT('/api/answers/{answerId}', {
-            params: { path: { answerId: answer.id! } },
-            body: getAnswerBody(question, answer.value!),
-          })
-          const { error } = resp
-          if (error) throw new Error(`回答の更新に失敗しました: ${error.message}`)
+    const newAnswers: AnswerRequest[] = []
+    const updates: { id: number; body: AnswerRequest }[] = []
+
+    for (const question of props.questionGroup.questions) {
+      const answer = answersMap[question.id]
+      if (!question.isOpen || answer?.value === undefined) continue
+
+      const { id, value } = answer
+      if (id !== undefined) {
+        if (isAnswerChanged(question.id, value)) {
+          updates.push({ id, body: getAnswerBody(question, value) })
+        }
+      } else if (
+        question.isRequired ||
+        (value !== '' && !(Array.isArray(value) && value.length === 0))
+      ) {
+        newAnswers.push(getAnswerBody(question, value))
+      }
+    }
+
+    await Promise.all(
+      updates.map(async ({ id, body }) => {
+        const { error } = await apiClient.PUT('/api/answers/{answerId}', {
+          params: { path: { answerId: id } },
+          body,
         })
-      await Promise.all(updatePromises)
-    } else {
-      // 初回回答: 全回答を POST で送信
+        if (error) throw new Error(`回答の更新に失敗しました: ${error.message}`)
+      }),
+    )
+
+    if (newAnswers.length > 0) {
       const { error } = await apiClient.POST('/api/question-groups/{questionGroupId}/answers', {
         params: { path: { questionGroupId: props.questionGroup.id } },
-        body: props.questionGroup.questions.map((question: Question) =>
-          getAnswerBody(question, answersMap[question.id]!.value!),
-        ),
+        body: newAnswers,
       })
       if (error) throw new Error(`回答の送信に失敗しました: ${error.message}`)
     }
@@ -234,7 +243,10 @@ const saveAnswersMutation = useMutation({
   },
 })
 
-onMounted(refreshAnswersMap) // 初回はクエリの invalidate を行わない
+onMounted(async () => {
+  await refreshAnswersMap()
+  if (!isAnswered.value && isOperable.value && isEditable.value) inEditMode.value = true
+})
 </script>
 
 <template>
@@ -243,9 +255,10 @@ onMounted(refreshAnswersMap) // 初回はクエリの invalidate を行わない
     :question-group="props.questionGroup"
     :answers-map="answersMap"
     :all-checked="allChecked"
+    :is-saving="saveAnswersMutation.isPending.value"
     :is-answered="isAnswered"
     :get-question-units="getQuestionUnits"
-    @update:answer="({ questionId, value }) => (answersMap[questionId]!.value = value)"
+    @update:answer="({ questionId, value }) => updateAnswer(questionId, value)"
     @save="saveAnswersMutation.mutateAsync()"
     @close="quitEditMode"
   />
