@@ -18,7 +18,7 @@ const displayValue = computed(() => {
     case 'free_text':
       return props.value as string
     case 'free_number':
-      return String(props.value)
+      return String(props.value ?? '')
     case 'single':
       return props.question.options.find((option) => option.id === props.value)?.content ?? ''
     case 'multiple':
