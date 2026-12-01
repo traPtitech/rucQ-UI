@@ -55,8 +55,4 @@ defineProps<{
   font-weight: 500;
   font-size: 0.7rem !important;
 }
-
-.captionAnswered {
-  color: rgba(0, 0, 0, 0.72);
-}
 </style>
