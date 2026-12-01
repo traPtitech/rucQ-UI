@@ -6,29 +6,26 @@ import { apiClient } from '@/api/apiClient'
 import { computed } from 'vue'
 import { useCampStore } from '@/store'
 import { useRoute } from 'vue-router'
-import type { components } from '@/api/schema'
 import QuestionGroupPanel from '@/components/information/QuestionGroupPanel.vue'
 import RegisterCampButton from '@/components/information/RegisterCampButton.vue'
 import UnregisterCampButton from '@/components/information/UnregisterCampButton.vue'
 import { useQuery } from '@tanstack/vue-query'
 import { qk } from '@/api/queries/keys'
 
-type QuestionGroup = components['schemas']['QuestionGroupResponse'][]
-type Dashboard = components['schemas']['DashboardResponse']
-
 const campStore = useCampStore()
 const route = useRoute()
 
-const displayCamp = campStore.getCampByDisplayId(route.params.campname as string)
+const displayCamp = computed(() => campStore.getCampByDisplayId(route.params.campname as string))
 
 const isRegistered = computed(() => campStore.hasRegisteredLatest)
 
 // 質問グループ一覧
-const { data: questionGroups } = useQuery<QuestionGroup, Error>({
-  queryKey: qk.camps.questionGroups(displayCamp.id),
-  queryFn: async () => {
+const { data: questionGroups } = useQuery({
+  queryKey: computed(() => qk.camps.questionGroups(displayCamp.value.id)),
+  staleTime: 0,
+  queryFn: async ({ queryKey: [, , campId] }) => {
     const { data, error } = await apiClient.GET('/api/camps/{campId}/question-groups', {
-      params: { path: { campId: displayCamp.id } },
+      params: { path: { campId } },
     })
     if (error) throw new Error(`質問グループ情報の取得に失敗しました: ${error.message}`)
     return data
@@ -40,11 +37,11 @@ const {
   data: dashboard,
   isPending: isPendingDashboard,
   isFetching: isFetchingDashboard,
-} = useQuery<Dashboard | null, Error>({
-  queryKey: qk.camps.dashboard(displayCamp.id),
-  queryFn: async () => {
+} = useQuery({
+  queryKey: computed(() => qk.camps.dashboard(displayCamp.value.id)),
+  queryFn: async ({ queryKey: [, , campId] }) => {
     const { data, error, response } = await apiClient.GET('/api/camps/{campId}/me', {
-      params: { path: { campId: displayCamp.id } },
+      params: { path: { campId } },
     })
     // 404 は未参加を表すため、成功扱いで空のダッシュボードを返す。
     if (response.status === 404) return null
@@ -57,11 +54,13 @@ const {
 const isReady = computed(() => !(isPendingDashboard.value || isFetchingDashboard.value))
 
 // 参加登録が可能な状態かどうかを判定
-const isRegisteredOpen = displayCamp.isRegistrationOpen
+const isRegisteredOpen = computed(
+  () => displayCamp.value.id === campStore.latestCamp.id && displayCamp.value.isRegistrationOpen,
+)
 </script>
 
 <template>
-  <div v-if="questionGroups" :class="$style.container">
+  <div :class="$style.container">
     <div v-if="isRegisteredOpen">
       <unregister-camp-button v-if="isRegistered" />
       <register-camp-button v-else />
@@ -69,10 +68,14 @@ const isRegisteredOpen = displayCamp.isRegistrationOpen
     <room-info v-if="dashboard?.room" :room="dashboard?.room" />
     <payment-info v-else :is-ready="isReady" :payment="dashboard?.payment" />
     <div :class="$style.heading">合宿オプション</div>
-    <div :class="$style.questionGroups">
+    <div v-if="questionGroups" :class="$style.questionGroups">
       <masonry-wall :items="questionGroups" :column-width="300" :gap="16">
         <template #default="{ item: questionGroup }">
-          <question-group-panel :question-group="questionGroup" :camp="displayCamp" />
+          <question-group-panel
+            :key="questionGroup.id"
+            :question-group="questionGroup"
+            :camp="displayCamp"
+          />
         </template>
       </masonry-wall>
     </div>
