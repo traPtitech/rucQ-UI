@@ -22,13 +22,7 @@ defineProps<{
           <div :class="[`text-${color}`, $style.mainText]">回答項目「{{ activity.name }}」</div>
           <div v-if="activity.needsResponse" class="d-flex align-center ga-0">
             <v-icon size="16" icon="mdi-alert-circle-outline" color="red" />
-            <span class="text-caption" :class="$style.caption">未回答</span>
-          </div>
-          <div v-else class="d-flex align-center ga-0">
-            <v-icon size="16" icon="mdi-check" color="green" />
-            <span class="text-caption" :class="[$style.caption, $style.captionAnswered]"
-              >回答済み</span
-            >
+            <span class="text-caption" :class="$style.caption">回答が必要</span>
           </div>
         </div>
 
@@ -60,9 +54,5 @@ defineProps<{
   margin-bottom: 1.5px;
   font-weight: 500;
   font-size: 0.7rem !important;
-}
-
-.captionAnswered {
-  color: rgba(0, 0, 0, 0.72);
 }
 </style>
