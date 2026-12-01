@@ -14,7 +14,7 @@
 3. `node -v` を実行し、`.node-version` で指定したバージョンと一致することを確認
 4. `corepack enable && pnpm -v` を実行し、`package.json` の `packageManager` で指定したバージョンと一致することを確認
 
-### fnmを使っている場合: 
+### fnmを使っている場合:
 1. リポジトリルートをターミナルで開いて `fnm use --install-if-missing` を実行
 2. `node -v` を実行し、`.node-version` で指定したバージョンと一致することを確認
 3. `corepack enable && pnpm -v` を実行し、`package.json` の `packageManager` で指定したバージョンと一致することを確認
@@ -39,13 +39,13 @@
 **注意: 本番環境は実際のデータを使用しているため、閲覧以外の操作はなるべく行わないでください。データが実際に書き換わります。**
 
 1. [Staging](https://rucq-dev.trapti.tech/api/me) または [Production](https://rucq.trap.jp/api/me) にアクセスする
-2. DevTool のアプリケーションタブを開き、Cookie 一覧から `_forward_auth` の値を取得する
+2. DevTool のアプリケーションタブを開き、Cookie 一覧から `__Host-_forward_auth` の値を取得する
 3. 空のテキストファイル `.env.local` をルートに作成して以下の内容を書き込む
    ```sh
-   STAGING_COOKIE="_forward_auth=xxxx" # Staging 用
-   PRODUCTION_COOKIE="_forward_auth=xxxx" # Production 用
+   STAGING_COOKIE="__Host-_forward_auth=xxxx" # Staging 用
+   PRODUCTION_COOKIE="__Host-_forward_auth=xxxx" # Production 用
    ```
-   ※ `_forward_auth=` から始まる値をそのまま貼り付けてください。
+   ※ `__Host-_forward_auth=` から始まる値をそのまま貼り付けてください。
 
 4. フロントエンドを起動
    - Staging: `pnpm dev:staging`
