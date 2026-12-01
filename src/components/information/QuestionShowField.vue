@@ -14,16 +14,20 @@ const props = defineProps<{
 // 初回読み込み時の v-label の移動アニメーションを発生させないようにするため
 
 const displayValue = computed(() => {
-  switch (props.question.type) {
+  const { question, value } = props
+  if (value === undefined) return ''
+
+  switch (question.type) {
     case 'free_text':
-      return props.value as string
+      return typeof value === 'string' ? value : ''
     case 'free_number':
-      return String(props.value ?? '')
+      return typeof value === 'number' ? String(value) : ''
     case 'single':
-      return props.question.options.find((option) => option.id === props.value)?.content ?? ''
+      return question.options.find((option) => option.id === value)?.content ?? ''
     case 'multiple':
-      return props.question.options
-        .filter((option) => Array.isArray(props.value) && props.value.includes(option.id))
+      if (!Array.isArray(value)) return ''
+      return question.options
+        .filter((option) => value.includes(option.id))
         .map((option) => option.content)
         .join(', ')
     default:
