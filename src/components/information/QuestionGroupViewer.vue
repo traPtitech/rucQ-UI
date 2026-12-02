@@ -3,11 +3,10 @@ import type { components } from '@/api/schema'
 import QuestionShowField from '@/components/information/QuestionShowField.vue'
 import { computed } from 'vue'
 import AnswersDialog from '@/components/information/AnswersDialog.vue'
+import type { AnswerData } from './questionAnswer'
 
 type QuestionGroup = components['schemas']['QuestionGroupResponse']
 type Question = components['schemas']['QuestionResponse']
-
-type AnswerData = { id?: number; value?: number | string | number[] }
 
 const props = defineProps<{
   questionGroup: QuestionGroup

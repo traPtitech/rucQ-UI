@@ -5,11 +5,10 @@ import MarkdownPreview from '@/components/markdown/MarkdownPreview.vue'
 import AnswersDialog from '@/components/information/AnswersDialog.vue'
 import { computed } from 'vue'
 import { getDayString } from '@/utils/date'
+import type { AnswerData, AnswerValue } from './questionAnswer'
 
 type QuestionGroup = components['schemas']['QuestionGroupResponse']
 type Question = components['schemas']['QuestionResponse']
-
-type AnswerData = { id?: number; value?: number | string | number[] }
 
 const props = defineProps<{
   questionGroup: QuestionGroup
@@ -28,19 +27,12 @@ const emit = defineEmits<{
   'update:answer': [
     {
       questionId: number
-      value: string | number | number[]
+      value: AnswerValue | null
     },
   ]
 }>()
 
 const questionUnits = computed(() => props.getQuestionUnits(props.questionGroup.questions))
-
-// 各設問の v-model 用 computed（親に更新を委譲）
-const answerModel = (questionId: number) =>
-  computed({
-    get: () => props.answersMap[questionId]!.value,
-    set: (v) => emit('update:answer', { questionId, value: v! }),
-  })
 </script>
 
 <template>
@@ -74,9 +66,10 @@ const answerModel = (questionId: number) =>
               v-for="question in unit.questions"
               :key="question.id"
               :question="question"
-              :value="answerModel(question.id).value"
+              :answer-id="props.answersMap[question.id]?.id"
+              :value="props.answersMap[question.id]?.value ?? null"
               @update:value="
-                (v) => emit('update:answer', { questionId: question.id, value: v as any })
+                (value) => emit('update:answer', { questionId: question.id, value: value ?? null })
               "
             />
           </div>
@@ -85,9 +78,10 @@ const answerModel = (questionId: number) =>
             v-else
             :key="question.id"
             :question="question"
-            :value="answerModel(question.id).value"
+            :answer-id="props.answersMap[question.id]?.id"
+            :value="props.answersMap[question.id]?.value ?? null"
             @update:value="
-              (v) => emit('update:answer', { questionId: question.id, value: v as any })
+              (value) => emit('update:answer', { questionId: question.id, value: value ?? null })
             "
           />
         </div>
