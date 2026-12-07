@@ -35,7 +35,7 @@
     "@tanstack/vue-query": "5.104.2",
     "@tanstack/vue-query-devtools": "6.3.2",
     "@yeger/vue-masonry-wall": "6.1.4",
-    "dompurify": "3.4.17",
+    "dompurify": "3.5.0",
     "localforage": "1.10.0",
     "markdown-it": "14.3.3",
     "msw": "2.15.0",
