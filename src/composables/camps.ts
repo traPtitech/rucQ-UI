@@ -5,15 +5,14 @@ import {
   postCampRegister,
   deleteCampRegister,
   getGetCampParticipantsQueryKey,
+  getGetCampParticipantsQueryOptions,
 } from '@/api/generated/client'
 import type { CampResponse as Camp, UserResponse as User } from '@/api/generated/client.schemas'
 import { queryClient } from '@/api/queryClient'
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import { useMutation, useQueryClient } from '@tanstack/vue-query'
 import { useCurrentUser } from './useCurrentUser'
 import { useTime } from './useTime'
-
-const hasRegisteredLatest = ref<boolean>() // 最新の合宿に参加登録済みかどうか
 
 /** 公開済みの合宿を時刻でソートして返す */
 export const publishedCamps = (camps: Camp[]) =>
@@ -51,10 +50,7 @@ export const useCamps = () => {
     query: { enabled: computed(() => allCamps.value.length > 0) },
   })
   const isRegistered = computed(
-    () =>
-      hasRegisteredLatest.value ??
-      participants.value?.some((participant) => participant.id === user.value.id) ??
-      false,
+    () => participants.value?.some((participant) => participant.id === user.value.id) ?? false,
   )
   // パスパラメータから合宿を取得する関数
   const getCampByDisplayId = (displayId: string) => {
@@ -87,12 +83,12 @@ export const useCampRegistration = () => {
       if (register) await postCampRegister(campId)
       else await deleteCampRegister(campId)
     },
-    onSuccess: (_, { campId, register }) => {
-      hasRegisteredLatest.value = register
+    onSuccess: async (_, { campId, register }) => {
       const queryKey = getGetCampParticipantsQueryKey(campId)
-      queryClient.setQueryData<User[]>(queryKey, (participants) => {
+      const updated = queryClient.setQueryData<User[]>(queryKey, (participants) => {
         if (!participants) return participants
         if (register) {
+          //TODO: これ複雑なだけだしもう再取得でいいような気もする
           // 参加登録後は参加者リストのキャッシュに自分を追加
           if (participants.some((participant) => participant.id === user.value.id)) {
             return participants
@@ -102,6 +98,9 @@ export const useCampRegistration = () => {
         // 参加取り消し後は参加者リストのキャッシュから自分を除外
         return participants.filter((participant) => participant.id !== user.value.id)
       })
+      if (updated === undefined) {
+        await queryClient.prefetchQuery(getGetCampParticipantsQueryOptions(campId))
+      }
     },
   })
 }
