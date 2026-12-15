@@ -1,9 +1,7 @@
 <script setup lang="ts">
 import CacheResetDialog from '@/components/layout/CacheResetDialog.vue'
 import { showCacheReset } from '@/components/layout/cacheReset'
-import { startupError } from '@/lib/startup'
-
-const retry = () => location.reload()
+import { startupError, retry } from '@/lib/startup'
 </script>
 
 <template>

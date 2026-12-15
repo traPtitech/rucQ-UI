@@ -13,45 +13,24 @@ export const useUserStore = defineStore('user', () => {
   const queryClient = useQueryClient()
 
   const initUser = async () => {
-    const data = await queryClient.ensureQueryData({
-      networkMode: 'always',
-      queryKey: qk.me.all,
-      queryFn: async () => {
-        const { data, error, response } = await apiClient.GET('/api/me', {
-          redirect: 'manual',
-        })
-
-        // Temporary Redirect の場合、手動でリダイレクト処理を行う
-        if (response.type === 'opaqueredirect') {
-          if (import.meta.env.DEV) {
-            // 開発環境の場合、/login にリダイレクトしても traQ 認証が挟まるわけではない
-            // 無限ループしてしまうので、Cookie が適切に設定されているかどうかの確認を求め、
-            // ここでアプリケーションを終了する
-            alert(
-              [
-                '開発環境から Staging / Production API へのアクセスを試み、ログインに失敗しました。',
-                'Cookie が環境変数として正しく設定されていないか、古すぎる可能性があります。',
-              ].join(''),
-            )
-            return new Promise<never>(() => {
-              // アプリの初期化を中断
-            })
-          }
-
-          window.location.href = '/login'
-          return new Promise<never>(() => {
-            // ユーザーにエラー表示をさせないよう、解決しない Promise を返す
-          })
-        }
-
-        if (error) throw new Error(`ユーザー情報の取得に失敗しました: ${error.message}`)
-        return data
-      },
-      staleTime: 0,
-      gcTime: Infinity,
-      revalidateIfStale: true,
-    })
-    user.value = data
+    try {
+      user.value = await queryClient.fetchQuery({
+        queryKey: qk.me.all,
+        networkMode: 'always',
+        staleTime: 0,
+        gcTime: Infinity,
+        queryFn: async () => {
+          const { data, error } = await apiClient.GET('/api/me')
+          if (error) throw new Error(`ユーザー情報の取得に失敗しました: ${error.message}`)
+          return data
+        },
+      })
+    } catch (error) {
+      // 通信できない場合のみ、キャッシュを使って閲覧を続ける。
+      const cached = queryClient.getQueryData<User>(qk.me.all)
+      if (!(error instanceof TypeError) || !cached || location.pathname === '/login') throw error
+      user.value = cached
+    }
   }
 
   return {
