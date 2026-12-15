@@ -14,6 +14,7 @@ export const useUserStore = defineStore('user', () => {
 
   const initUser = async () => {
     const data = await queryClient.ensureQueryData({
+      networkMode: 'always',
       queryKey: qk.me.all,
       queryFn: async () => {
         const { data, error, response } = await apiClient.GET('/api/me', {
@@ -73,6 +74,7 @@ export const useCampStore = defineStore('camp', () => {
 
   const initCamp = async () => {
     const camps = await queryClient.ensureQueryData<Camp[]>({
+      networkMode: 'always',
       queryKey: qk.camps.lists(),
       queryFn: async () => {
         const { data, error } = await apiClient.GET('/api/camps')
@@ -83,7 +85,7 @@ export const useCampStore = defineStore('camp', () => {
       },
     })
 
-    if (camps.length === 0) throw new Error('表示可能な合宿がありません')
+    if (camps.length === 0) return
 
     // index が小さいほど新しい合宿
     allCamps.value = camps
@@ -91,6 +93,7 @@ export const useCampStore = defineStore('camp', () => {
 
     const participants = await queryClient.ensureQueryData<components['schemas']['UserResponse'][]>(
       {
+        networkMode: 'always',
         queryKey: qk.camps.participants(latestCamp.value.id),
         queryFn: async () => {
           const { data, error } = await apiClient.GET('/api/camps/{campId}/participants', {
