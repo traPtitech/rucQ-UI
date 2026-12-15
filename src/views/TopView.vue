@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import HeaderButton from '@/components/layout/HeaderButton.vue'
 import { useCampStore } from '@/store'
 import { storeToRefs } from 'pinia'
 import { computed } from 'vue'
@@ -32,6 +33,7 @@ const openCamp = async (camp: Camp) => {
 </script>
 
 <template>
+  <header-button floating />
   <background-pattern variant="primary" />
   <div :class="$style.container">
     <template v-if="latestCamp">

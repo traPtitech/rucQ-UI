@@ -13,11 +13,19 @@ const queryClient = new QueryClient({
   },
 })
 
+let resetting = false
 const asyncPersister = createAsyncStoragePersister({
-  storage: localforage,
+  storage: {
+    getItem: (key) => localforage.getItem<string>(key),
+    removeItem: (key) => localforage.removeItem(key),
+    // 購読解除前に予約された遅延書き込みも止める。
+    setItem: async (key, value) => {
+      if (!resetting) await localforage.setItem(key, value)
+    },
+  },
 })
 
-const [, restorePromise] = persistQueryClient({
+const [unsubscribe, restorePromise] = persistQueryClient({
   queryClient,
   persister: asyncPersister,
   maxAge: 7 * 24 * 60 * 60 * 1000, // 永続化キャッシュの寿命
@@ -28,5 +36,28 @@ const [, restorePromise] = persistQueryClient({
     shouldDehydrateQuery: (query) => query.state.data !== undefined,
   },
 })
+
+export async function resetCache() {
+  resetting = true
+  unsubscribe()
+  queryClient.clear()
+  await asyncPersister.removeClient()
+
+  const scope = new URL(import.meta.env.BASE_URL, location.origin).href
+  const registration =
+    'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration(scope) : undefined
+  if (registration?.scope === scope && import.meta.env.MODE !== 'msw') {
+    await registration.unregister()
+  }
+  if ('caches' in window) {
+    const names = await caches.keys()
+    await Promise.all(
+      names
+        .filter((name) => name.startsWith('workbox-') && name.endsWith(`-${scope}`))
+        .map((name) => caches.delete(name)),
+    )
+  }
+  location.reload()
+}
 
 export { queryClient, restorePromise }
