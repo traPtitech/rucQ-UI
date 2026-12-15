@@ -1,3 +1,4 @@
+import { AuthenticationError } from '@/api/apiClient'
 import { createApp } from 'vue'
 import router from '@/router'
 import { createPinia } from 'pinia'
@@ -58,7 +59,29 @@ async function initializeApp() {
   }
 
   await useUserStore().initUser()
-  await useCampStore().initCamp()
+  const campStore = useCampStore()
+  const { campname } = router.resolve(location.pathname).params
+  const knownCamp = campStore.allCamps.some((camp) => camp.displayId === campname)
+  const refresh = campStore.refreshCamp()
+  if (knownCamp) {
+    // 既知の合宿はすぐに閲覧可能にする。参加登録は確認が済むまで待つ。
+    void refresh.catch((error: unknown) => {
+      if (error instanceof AuthenticationError) handleStartupError(error)
+      else console.error(error)
+    })
+  } else {
+    // 未知の URL や空の一覧では、最新情報を取得してから行き先を決める。
+    try {
+      await refresh
+    } catch (error) {
+      if (
+        error instanceof AuthenticationError ||
+        !campStore.allCamps.length ||
+        (campname && !campStore.allCamps.some((camp) => camp.displayId === campname))
+      )
+        throw error
+    }
+  }
   finishLogin(router.options.history)
   app.use(router)
   app.mount('#app')

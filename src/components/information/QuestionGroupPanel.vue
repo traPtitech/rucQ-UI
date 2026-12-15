@@ -144,7 +144,7 @@ const allChecked = computed(() =>
 
 // 回答受付中の質問が 1 つ以上存在するか。もし false ならばそもそも編集モードに入れない
 const isEditable = computed(
-  () => campStore.hasRegisteredLatest && props.questionGroup.questions.some((q) => q.isOpen),
+  () => isReady.value && isOperable.value && props.questionGroup.questions.some((q) => q.isOpen),
 )
 
 // 回答が変更されたかどうかを判定
