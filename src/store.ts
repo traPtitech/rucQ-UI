@@ -18,7 +18,6 @@ export const useUserStore = defineStore('user', () => {
         queryKey: qk.me.all,
         networkMode: 'always',
         staleTime: 0,
-        gcTime: Infinity,
         queryFn: async () => {
           const { data, error } = await apiClient.GET('/api/me')
           if (error) throw new Error(`ユーザー情報の取得に失敗しました: ${error.message}`)
