@@ -76,8 +76,8 @@ const retryRegistration = () => campStore.refreshCamp().catch(console.error)
         参加状況を確認できませんでした。
         <v-btn variant="text" @click="retryRegistration">再試行</v-btn>
       </v-alert>
-      <unregister-camp-button v-else-if="isRegistered" />
-      <register-camp-button v-else />
+      <unregister-camp-button v-else-if="isRegistered" :camp-id="displayCamp.id" />
+      <register-camp-button v-else :camp-id="displayCamp.id" />
     </div>
     <room-info v-if="dashboard?.room" :room="dashboard?.room" />
     <payment-info v-else :is-ready="isReady" :payment="dashboard?.payment" />

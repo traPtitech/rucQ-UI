@@ -83,6 +83,7 @@ const updateStatus = async () => {
 
   await queryClient.invalidateQueries({ queryKey: qk.rooms.statusLogs(props.room.id) })
   await queryClient.invalidateQueries({ queryKey: qk.camps.roomGroups(props.campId) })
+  await queryClient.invalidateQueries({ queryKey: qk.camps.dashboard(props.campId) })
   emit('close') // 更新後すぐダイアログを閉じる
 }
 </script>
