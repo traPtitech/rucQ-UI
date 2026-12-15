@@ -107,7 +107,19 @@ export const useCampStore = defineStore('camp', () => {
     return camp
   }
 
+  const checkRegistrationTarget = (campId: number) => {
+    const latest = latestCamp.value
+    if (
+      latest?.id !== campId ||
+      !latest.isRegistrationOpen ||
+      registrationState.value !== 'ready'
+    ) {
+      throw new Error('参加登録の対象を確認できませんでした。')
+    }
+  }
+
   const register = async (campId: number) => {
+    checkRegistrationTarget(campId)
     const { error } = await apiClient.POST('/api/camps/{campId}/register', {
       params: { path: { campId: campId } },
     })
@@ -122,9 +134,11 @@ export const useCampStore = defineStore('camp', () => {
       }
       return [...participants, userStore.user]
     })
+    await queryClient.invalidateQueries({ queryKey: qk.camps.dashboard(campId) })
   }
 
   const unregister = async (campId: number) => {
+    checkRegistrationTarget(campId)
     const { error } = await apiClient.DELETE('/api/camps/{campId}/register', {
       params: { path: { campId } },
     })
@@ -135,6 +149,7 @@ export const useCampStore = defineStore('camp', () => {
     queryClient.setQueryData<User[]>(participantsKey, (participants) =>
       participants?.filter((participant) => participant.id !== userStore.user.id),
     )
+    await queryClient.invalidateQueries({ queryKey: qk.camps.dashboard(campId) })
   }
 
   // 指定した合宿がユーザーにとって操作可能かどうかを判定
