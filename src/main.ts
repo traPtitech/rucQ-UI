@@ -15,6 +15,7 @@ import '@fontsource-variable/reddit-sans' // 'Reddit Sans Variable'
 import '@fontsource-variable/roboto' // 'Roboto Variable'
 
 import App from './App.vue'
+import { startupError } from './lib/startup'
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
 const app = createApp(App)
@@ -56,21 +57,26 @@ async function initializeApp() {
   }
 
   try {
-    await restorePromise // キャッシュの読み込み
-    const userStore = useUserStore()
-    const campStore = useCampStore()
-    await userStore.initUser()
-    await campStore.initCamp()
+    await restorePromise
   } catch (error) {
+    // キャッシュを復元できない場合も API から初期化する。
     console.error(error)
   }
+
+  await useUserStore().initUser()
+  await useCampStore().initCamp()
+  app.use(router)
 
   if (__COMMIT_HASH__) {
     console.log(`Commit Hash: ${__COMMIT_HASH__}`)
   }
-
-  app.use(router)
-  app.mount('#app')
 }
 
-initializeApp().catch(console.error)
+initializeApp()
+  .catch((error: unknown) => {
+    console.error(error)
+    startupError.value = '通信環境を確認してもう一度お試しください。'
+  })
+  .finally(() => {
+    if (startupError.value || window.location.pathname !== '/login') app.mount('#app')
+  })
