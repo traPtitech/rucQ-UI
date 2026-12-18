@@ -15,7 +15,7 @@ import '@fontsource-variable/reddit-sans' // 'Reddit Sans Variable'
 import '@fontsource-variable/roboto' // 'Roboto Variable'
 
 import App from './App.vue'
-import { startupError } from './lib/startup'
+import { startupError, finishLogin, handleStartupError } from './lib/startup'
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
 const app = createApp(App)
@@ -31,12 +31,6 @@ app.use(vuetify)
 app.use(VueQueryPlugin, { queryClient })
 
 async function initializeApp() {
-  if (window.location.pathname === '/login') {
-    alert('ログインされました！ トップページにリダイレクトします')
-    window.location.href = '/'
-    return
-  }
-
   if (import.meta.env.DEV && import.meta.env.MODE === 'msw') {
     const controller = navigator.serviceWorker.controller
 
@@ -65,18 +59,16 @@ async function initializeApp() {
 
   await useUserStore().initUser()
   await useCampStore().initCamp()
+  finishLogin(router.options.history)
   app.use(router)
+  app.mount('#app')
 
-  if (__COMMIT_HASH__) {
+  if (typeof __COMMIT_HASH__ !== 'undefined' && __COMMIT_HASH__) {
     console.log(`Commit Hash: ${__COMMIT_HASH__}`)
   }
 }
 
-initializeApp()
-  .catch((error: unknown) => {
-    console.error(error)
-    startupError.value = '通信環境を確認してもう一度お試しください。'
-  })
-  .finally(() => {
-    if (startupError.value || window.location.pathname !== '/login') app.mount('#app')
-  })
+initializeApp().catch((error: unknown) => {
+  handleStartupError(error)
+  if (startupError.value) app.mount('#app')
+})
