@@ -16,6 +16,7 @@ const props = defineProps<{
   questionGroup: QuestionGroup
 }>()
 
+const dialogOpen = ref(false)
 const openPanel = ref<number | undefined>(0)
 
 // 与えられた質問に対する回答を回答テキスト別 ID の配列として整形
@@ -75,6 +76,8 @@ const answerQueries = useQueries({
   queries: computed(() =>
     publicQuestions.value.map((question) => ({
       queryKey: qk.questions.answers(question.id),
+      enabled: dialogOpen.value,
+      staleTime: 0,
       queryFn: async () => {
         const { data, error } = await apiClient.GET('/api/questions/{questionId}/answers', {
           params: { path: { questionId: question.id } },
@@ -106,6 +109,7 @@ const closeBtnProps = {
 <template>
   <v-dialog
     v-if="publicQuestions.length > 0"
+    v-model="dialogOpen"
     :fullscreen="xs"
     :transition="xs ? 'dialog-bottom-transition' : undefined"
     :max-width="xs ? undefined : 800"
