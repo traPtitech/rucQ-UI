@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import CacheResetDialog from '@/components/layout/cache/CacheResetDialog.vue'
-import { startupError } from '@/lib/auth'
-import StartupErrorView from '@/views/StartupErrorView.vue'
+import { retry, startupError } from '@/lib/auth'
+import ErrorView from '@/views/ErrorView.vue'
 </script>
 
 <template>
   <v-app>
-    <startup-error-view v-if="startupError" />
+    <error-view v-if="startupError" :message="startupError" show-retry @retry="retry" />
     <router-view v-else />
     <cache-reset-dialog />
     <VueQueryDevtools />
