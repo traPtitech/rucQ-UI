@@ -52,14 +52,46 @@ export const useUserStore = defineStore('user', () => {
 export const useCampStore = defineStore('camp', () => {
   const queryClient = useQueryClient()
   const userStore = useUserStore()
-  // 取得タイミングは初期化処理で制御し、画面はキャッシュの変更に追従する。
-  const camps = useQuery<Camp[]>({ queryKey: qk.camps.lists(), enabled: false })
+  const campsOptions = queryOptions({
+    queryKey: qk.camps.lists(),
+    networkMode: 'always',
+    staleTime: 0,
+    retry: false,
+    queryFn: async () => {
+      const { data, error } = await apiClient.GET('/api/camps')
+      if (error) throw new Error(`合宿情報の取得に失敗しました: ${error.message}`)
+      return data
+        .filter((camp) => !camp.isDraft)
+        .sort((a, b) => new Date(b.dateStart).getTime() - new Date(a.dateStart).getTime())
+    },
+  })
+  const participantsOptions = (campId: number) =>
+    queryOptions({
+      queryKey: qk.camps.participants(campId),
+      networkMode: 'always',
+      staleTime: 0,
+      retry: false,
+      queryFn: async () => {
+        const { data, error } = await apiClient.GET('/api/camps/{campId}/participants', {
+          params: { path: { campId } },
+        })
+        if (error) throw new Error(`合宿参加者情報の取得に失敗しました: ${error.message}`)
+        return data
+      },
+    })
+
+  const camps = useQuery(campsOptions)
   const allCamps = computed(() => camps.data.value ?? [])
   const latestCamp = computed(() => allCamps.value[0])
-  const participants = useQuery<User[]>({
-    queryKey: computed(() => qk.camps.participants(latestCamp.value?.id ?? 0)),
-    enabled: false,
-  })
+  const participants = useQuery(
+    computed(() => {
+      const campId = latestCamp.value?.id
+      if (campId === undefined) {
+        return { ...participantsOptions(0), queryFn: (): Promise<User[]> => Promise.resolve([]) }
+      }
+      return participantsOptions(campId)
+    }),
+  )
   const hasRegistrationError = computed(
     () => !camps.isFetching.value && (camps.isError.value || participants.isError.value),
   )
@@ -67,37 +99,10 @@ export const useCampStore = defineStore('camp', () => {
     participants.data.value?.some((user) => user.id === userStore.user.id),
   )
 
-  const fetchParticipants = async (campId: number) => {
-    const { data, error } = await apiClient.GET('/api/camps/{campId}/participants', {
-      params: { path: { campId } },
-    })
-    if (error) throw new Error(`合宿参加者情報の取得に失敗しました: ${error.message}`)
-    return data
-  }
-
-  const refreshParticipants = (campId: number) =>
-    queryClient.query({
-      networkMode: 'always',
-      staleTime: 0,
-      queryKey: qk.camps.participants(campId),
-      queryFn: () => fetchParticipants(campId),
-    })
-
   const refreshCamp = async () => {
-    const list = await queryClient.query({
-      networkMode: 'always',
-      staleTime: 0,
-      queryKey: qk.camps.lists(),
-      queryFn: async () => {
-        const { data, error } = await apiClient.GET('/api/camps')
-        if (error) throw new Error(`合宿情報の取得に失敗しました: ${error.message}`)
-        return data
-          .filter((camp) => !camp.isDraft)
-          .sort((a, b) => new Date(b.dateStart).getTime() - new Date(a.dateStart).getTime())
-      },
-    })
+    const list = await queryClient.query(campsOptions)
     const latest = list[0]
-    if (latest) await refreshParticipants(latest.id)
+    if (latest) await queryClient.query(participantsOptions(latest.id))
   }
 
   // パスパラメータから合宿を取得する関数
@@ -110,16 +115,9 @@ export const useCampStore = defineStore('camp', () => {
   }
 
   const invalidateRegistration = async (campId: number) => {
-    const participantsKey = qk.camps.participants(campId)
-    const dashboardKey = qk.camps.dashboard(campId)
-    await Promise.all([
-      queryClient.cancelQueries({ queryKey: participantsKey }),
-      queryClient.cancelQueries({ queryKey: dashboardKey }),
-    ])
-    await Promise.all([
-      refreshParticipants(campId),
-      queryClient.invalidateQueries({ queryKey: dashboardKey }),
-    ])
+    const queryKeys = [qk.camps.participants(campId), qk.camps.dashboard(campId)]
+    await Promise.all(queryKeys.map((queryKey) => queryClient.cancelQueries({ queryKey })))
+    await Promise.all(queryKeys.map((queryKey) => queryClient.invalidateQueries({ queryKey })))
   }
 
   const register = async (campId: number) => {
