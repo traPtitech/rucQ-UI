@@ -67,9 +67,12 @@ const retryRegistration = () => campStore.refreshCamp().catch(console.error)
 <template>
   <div v-if="questionGroups" :class="$style.container">
     <div v-if="isRegisteredOpen">
-      <v-progress-linear
+      <v-progress-circular
         v-if="campStore.registrationState === 'checking'"
         indeterminate
+        color="primary"
+        size="32"
+        class="d-block mx-auto my-3"
         aria-label="参加状況を確認中"
       />
       <v-alert v-else-if="campStore.registrationState === 'error'" type="warning">
