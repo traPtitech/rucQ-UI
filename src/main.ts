@@ -63,7 +63,29 @@ async function initializeApp() {
   }
 
   await useUserStore().initUser()
-  await useCampStore().initCamp()
+  const campStore = useCampStore()
+  const { campname } = router.resolve(location.pathname).params
+  const knownCamp = campStore.allCamps.some((camp) => camp.displayId === campname)
+  const refresh = campStore.refreshCamp()
+  if (knownCamp) {
+    // キャッシュにある合宿は表示を先に進める。
+    void refresh.catch(console.error)
+  } else {
+    // 未知の URL は最新の合宿一覧を取得してから判定する。
+    try {
+      await refresh
+    } catch (error) {
+      if (
+        error instanceof AuthenticationError ||
+        !campStore.allCamps.length ||
+        (campname && !campStore.allCamps.some((camp) => camp.displayId === campname))
+      )
+        throw error
+    }
+  }
+  window.addEventListener('online', () => {
+    if (campStore.hasRegistrationError) void campStore.refreshCamp().catch(console.error)
+  })
   if (isLoginAttempt()) {
     router.options.history.replace('/')
   }

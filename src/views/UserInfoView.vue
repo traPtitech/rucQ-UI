@@ -6,29 +6,25 @@ import { apiClient } from '@/api/apiClient'
 import { computed } from 'vue'
 import { useCampStore } from '@/store'
 import { useRoute } from 'vue-router'
-import type { components } from '@/api/schema'
 import QuestionGroupPanel from '@/components/information/QuestionGroupPanel.vue'
 import RegisterCampButton from '@/components/information/RegisterCampButton.vue'
 import UnregisterCampButton from '@/components/information/UnregisterCampButton.vue'
 import { useQuery } from '@tanstack/vue-query'
 import { qk } from '@/api/queries/keys'
 
-type QuestionGroup = components['schemas']['QuestionGroupResponse'][]
-type Dashboard = components['schemas']['DashboardResponse']
-
 const campStore = useCampStore()
 const route = useRoute()
 
-const displayCamp = campStore.getCampByDisplayId(route.params.campname as string)
+const displayCamp = computed(() => campStore.getCampByDisplayId(route.params.campname as string))
 
 const isRegistered = computed(() => campStore.hasRegisteredLatest)
 
 // 質問グループ一覧
-const { data: questionGroups } = useQuery<QuestionGroup, Error>({
-  queryKey: qk.camps.questionGroups(displayCamp.id),
+const { data: questionGroups } = useQuery({
+  queryKey: computed(() => qk.camps.questionGroups(displayCamp.value.id)),
   queryFn: async () => {
     const { data, error } = await apiClient.GET('/api/camps/{campId}/question-groups', {
-      params: { path: { campId: displayCamp.id } },
+      params: { path: { campId: displayCamp.value.id } },
     })
     if (error) throw new Error(`質問グループ情報の取得に失敗しました: ${error.message}`)
     return data
@@ -40,11 +36,11 @@ const {
   data: dashboard,
   isPending: isPendingDashboard,
   isFetching: isFetchingDashboard,
-} = useQuery<Dashboard | null, Error>({
-  queryKey: qk.camps.dashboard(displayCamp.id),
+} = useQuery({
+  queryKey: computed(() => qk.camps.dashboard(displayCamp.value.id)),
   queryFn: async () => {
     const { data, error, response } = await apiClient.GET('/api/camps/{campId}/me', {
-      params: { path: { campId: displayCamp.id } },
+      params: { path: { campId: displayCamp.value.id } },
     })
     // 404 は未参加を表すため、成功扱いで空のダッシュボードを返す。
     if (response.status === 404) return null
@@ -57,22 +53,53 @@ const {
 const isReady = computed(() => !(isPendingDashboard.value || isFetchingDashboard.value))
 
 // 参加登録が可能な状態かどうかを判定
-const isRegisteredOpen = displayCamp.isRegistrationOpen
+const isRegisteredOpen = computed(() => {
+  const latest = campStore.allCamps[0]
+  return latest?.id === displayCamp.value.id && latest.isRegistrationOpen
+})
+const retryRegistration = () => campStore.refreshCamp().catch(console.error)
 </script>
 
 <template>
-  <div v-if="questionGroups" :class="$style.container">
+  <div :class="$style.container">
     <div v-if="isRegisteredOpen">
-      <unregister-camp-button v-if="isRegistered" />
-      <register-camp-button v-else />
+      <unregister-camp-button v-if="isRegistered" :camp-id="displayCamp.id" />
+      <register-camp-button v-else-if="isRegistered === false" :camp-id="displayCamp.id" />
+      <v-alert
+        v-else-if="campStore.hasRegistrationError"
+        type="warning"
+        :class="$style.registrationAlert"
+      >
+        参加状況を確認できませんでした。
+        <template #append>
+          <v-btn variant="text" @click="retryRegistration">再試行</v-btn>
+        </template>
+      </v-alert>
+      <div v-else :class="$style.registrationLoading">
+        <div :class="$style.hiddenCard" inert aria-hidden="true">
+          <register-camp-button :camp-id="displayCamp.id" />
+        </div>
+        <div :class="$style.loadingSpinner">
+          <v-progress-circular
+            indeterminate
+            color="primary"
+            size="32"
+            aria-label="参加状況を確認中"
+          />
+        </div>
+      </div>
     </div>
     <room-info v-if="dashboard?.room" :room="dashboard?.room" />
     <payment-info v-else :is-ready="isReady" :payment="dashboard?.payment" />
     <div :class="$style.heading">合宿オプション</div>
-    <div :class="$style.questionGroups">
+    <div v-if="questionGroups" :class="$style.questionGroups">
       <masonry-wall :items="questionGroups" :column-width="300" :gap="16">
         <template #default="{ item: questionGroup }">
-          <question-group-panel :question-group="questionGroup" :camp="displayCamp" />
+          <question-group-panel
+            :key="questionGroup.id"
+            :question-group="questionGroup"
+            :camp="displayCamp"
+          />
         </template>
       </masonry-wall>
     </div>
@@ -80,6 +107,28 @@ const isRegisteredOpen = displayCamp.isRegistrationOpen
 </template>
 
 <style module>
+.registrationAlert :global(.v-alert__prepend),
+.registrationAlert :global(.v-alert__append) {
+  align-self: center;
+}
+
+.registrationLoading {
+  position: relative;
+  display: flow-root;
+}
+
+.hiddenCard {
+  visibility: hidden;
+  display: flow-root;
+}
+
+.loadingSpinner {
+  position: absolute;
+  inset: 24px 0 16px;
+  display: grid;
+  place-items: center;
+}
+
 .heading {
   font-size: 16px;
   font-weight: bold;
