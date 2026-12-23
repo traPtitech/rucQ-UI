@@ -2,7 +2,8 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import type { components } from '@/api/schema'
 import { apiClient } from '@/api/apiClient'
-import { useQueryClient } from '@tanstack/vue-query'
+import { isLoginAttempt } from '@/lib/auth'
+import { queryOptions, useQueryClient } from '@tanstack/vue-query'
 import { qk } from '@/api/queries/keys'
 
 type User = components['schemas']['UserResponse']
@@ -13,24 +14,29 @@ export const useUserStore = defineStore('user', () => {
   const queryClient = useQueryClient()
 
   const initUser = async () => {
-    try {
-      user.value = await queryClient.fetchQuery({
-        queryKey: qk.me.all,
-        networkMode: 'always',
-        staleTime: 0,
-        gcTime: Infinity,
-        queryFn: async () => {
-          const { data, error } = await apiClient.GET('/api/me')
-          if (error) throw new Error(`ユーザー情報の取得に失敗しました: ${error.message}`)
-          return data
-        },
-      })
-    } catch (error) {
-      // 通信できない場合のみ、キャッシュを使って閲覧を続ける。
-      const cached = queryClient.getQueryData<User>(qk.me.all)
-      if (!(error instanceof TypeError) || !cached || location.pathname === '/login') throw error
+    const options = queryOptions({
+      queryKey: qk.me.all,
+      networkMode: 'always',
+      staleTime: 0,
+      gcTime: Infinity,
+      queryFn: async () => {
+        const { data, error } = await apiClient.GET('/api/me')
+        if (error) throw new Error(`ユーザー情報の取得に失敗しました: ${error.message}`)
+        return data
+      },
+    })
+    const cached = queryClient.getQueryData<User>(qk.me.all)
+    // ログイン直後は認証を確認してからループ防止用の目印を消す。
+    if (cached !== undefined && !isLoginAttempt()) {
       user.value = cached
+      void queryClient
+        .query(options)
+        .then((data) => (user.value = data))
+        .catch(console.error)
+      return
     }
+
+    user.value = await queryClient.query(options)
   }
 
   return {

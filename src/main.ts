@@ -15,7 +15,7 @@ import '@fontsource-variable/reddit-sans' // 'Reddit Sans Variable'
 import '@fontsource-variable/roboto' // 'Roboto Variable'
 
 import App from './App.vue'
-import { AuthenticationError, startupError } from './lib/auth'
+import { AuthenticationError, isLoginAttempt, startupError } from './lib/auth'
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
 const app = createApp(App)
@@ -64,7 +64,7 @@ async function initializeApp() {
 
   await useUserStore().initUser()
   await useCampStore().initCamp()
-  if (location.pathname === '/' && new URLSearchParams(location.search).has('login')) {
+  if (isLoginAttempt()) {
     router.options.history.replace('/')
   }
   app.use(router)

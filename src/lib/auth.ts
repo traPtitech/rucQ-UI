@@ -9,11 +9,12 @@ export class AuthenticationError extends Error {
 export const startupError = ref('')
 let redirecting = false
 
-const hasLoginQuery = () => new URLSearchParams(location.search).has('login')
+export const isLoginAttempt = () =>
+  location.pathname === '/' && new URLSearchParams(location.search).get('login') === '1'
 
 export function handleAuthentication() {
   if (redirecting) return
-  if (!import.meta.env.DEV && location.pathname !== '/login' && !hasLoginQuery()) {
+  if (!import.meta.env.DEV && location.pathname !== '/login' && !isLoginAttempt()) {
     redirecting = true
     location.replace('/login')
     return
@@ -24,6 +25,6 @@ export function handleAuthentication() {
 }
 
 export function retry() {
-  if (hasLoginQuery()) location.replace('/')
+  if (isLoginAttempt()) location.replace('/')
   else location.reload()
 }
