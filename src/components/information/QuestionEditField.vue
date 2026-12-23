@@ -1,39 +1,37 @@
 <script setup lang="ts">
 import type { components } from '@/api/schema'
+import { computed } from 'vue'
+import { getAnswerError, type AnswerValue } from './questionAnswer'
 
 type Question = components['schemas']['QuestionResponse']
 
-defineProps<{ question: Question }>()
-const value = defineModel<string | number | number[]>('value')
+const props = defineProps<{ question: Question; answerId?: number }>()
+const value = defineModel<AnswerValue | null>('value')
+const multipleValue = computed({
+  get: () => (Array.isArray(value.value) ? value.value : []),
+  set: (selected: number[]) => {
+    value.value = selected
+  },
+})
 
-// 必須バリデーション関数（undefined / null のみエラー）
-const requiredRule = (v: unknown) => (v === undefined || v === null ? '必須項目です' : true)
+const requiredRule = (value: AnswerValue | null | undefined) =>
+  getAnswerError(props.question, value, props.answerId) ?? true
 </script>
 
 <!-- prettier-ignore -->
 <template>
   <v-text-field
-    v-if="question.type === 'free_text'"
-    v-model="(value as string)"
+    v-if="question.type === 'free_text' || question.type === 'free_number'"
+    v-model="value"
     :label="question.title"
     :messages="[question.description ?? '']"
     :rules="[requiredRule]"
     :disabled="!question.isOpen"
     variant="underlined"
   ></v-text-field>
-  <v-number-input
-    v-if="question.type === 'free_number'"
-    v-model="(value as number)"
-    :label="question.title"
-    :messages="[question.description ?? '']"
-    :rules="[requiredRule]"
-    :disabled="!question.isOpen"
-    variant="underlined"
-    control-variant="hidden"
-  ></v-number-input>
   <v-select
-    v-if="question.type === 'single'"
-    v-model="(value as number)"
+    v-else-if="question.type === 'single'"
+    v-model="value"
     :label="question.title"
     :messages="[question.description ?? '']"
     :rules="[requiredRule]"
@@ -44,8 +42,8 @@ const requiredRule = (v: unknown) => (v === undefined || v === null ? '必須項
     :item-title="(option) => option.content"
   ></v-select>
   <v-select
-    v-if="question.type === 'multiple'"
-    v-model="(value as number[])"
+    v-else-if="question.type === 'multiple'"
+    v-model="multipleValue"
     :label="question.title"
     :messages="[question.description ?? '']"
     :rules="[requiredRule]"
