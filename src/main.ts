@@ -15,7 +15,7 @@ import '@fontsource-variable/reddit-sans' // 'Reddit Sans Variable'
 import '@fontsource-variable/roboto' // 'Roboto Variable'
 
 import App from './App.vue'
-import { startupError, finishLogin, handleStartupError } from './lib/startup'
+import { AuthenticationError, startupError } from './lib/auth'
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
 const app = createApp(App)
@@ -31,6 +31,11 @@ app.use(vuetify)
 app.use(VueQueryPlugin, { queryClient })
 
 async function initializeApp() {
+  if (location.pathname === '/login') {
+    location.replace('/?login=1')
+    return
+  }
+
   if (import.meta.env.DEV && import.meta.env.MODE === 'msw') {
     const controller = navigator.serviceWorker.controller
 
@@ -59,7 +64,9 @@ async function initializeApp() {
 
   await useUserStore().initUser()
   await useCampStore().initCamp()
-  finishLogin(router.options.history)
+  if (location.pathname === '/' && new URLSearchParams(location.search).has('login')) {
+    router.options.history.replace('/')
+  }
   app.use(router)
   app.mount('#app')
 
@@ -69,6 +76,9 @@ async function initializeApp() {
 }
 
 initializeApp().catch((error: unknown) => {
-  handleStartupError(error)
+  console.error(error)
+  if (!(error instanceof AuthenticationError) && !startupError.value) {
+    startupError.value = '通信環境を確認してもう一度お試しください。'
+  }
   if (startupError.value) app.mount('#app')
 })

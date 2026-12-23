@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { showCacheReset } from '@/components/layout/cache/cacheReset'
-import { startupError, retry } from '@/lib/startup'
+import { retry, startupError } from '@/lib/auth'
 </script>
 
 <template>
