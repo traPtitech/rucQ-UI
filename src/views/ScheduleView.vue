@@ -25,7 +25,6 @@ const isOperable = computed(() => {
 const { data: events } = useQuery<CampEvent[], Error>({
   queryKey: computed(() => qk.camps.events(displayCamp.value.id)),
   enabled: computed(() => Boolean(displayCamp.value)),
-  staleTime: 10 * 60 * 1000, // 10m
   queryFn: async () => {
     const { data, error } = await apiClient.GET('/api/camps/{campId}/events', {
       params: { path: { campId: displayCamp.value.id } },

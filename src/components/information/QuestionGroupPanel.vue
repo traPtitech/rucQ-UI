@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import type { components } from '@/api/schema'
 import { apiClient } from '@/api/apiClient'
-import { ref, computed, onMounted, reactive, toRaw, watch } from 'vue'
+import { ref, computed, reactive, toRaw, watch } from 'vue'
 import { useCampStore } from '@/store'
 import QuestionGroupEditor from '@/components/information/QuestionGroupEditor.vue'
 import QuestionGroupViewer from '@/components/information/QuestionGroupViewer.vue'
-import { useMutation, useQueryClient } from '@tanstack/vue-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { qk } from '@/api/queries/keys'
 import {
   getAnswerError,
@@ -36,29 +36,28 @@ const isReady = ref(false) // 質問のデータが読み込まれたか
 const isOperable = computed(() => campStore.isOperable(props.camp))
 
 const getMyAnswers = async () => {
-  // クエリキーを定義し、fetchQuery で取得
-  const key = qk.me.questionGroupAnswers(props.questionGroup.id)
-  const data = await queryClient.fetchQuery({
-    queryKey: key,
-    queryFn: async () => {
-      const { data, error } = await apiClient.GET(
-        '/api/me/question-groups/{questionGroupId}/answers',
-        {
-          params: { path: { questionGroupId: props.questionGroup.id } },
-        },
-      )
-      if (error) throw new Error(`自分の回答の取得に失敗しました: ${error.message}`)
-      return data
-    },
+  const { data, error } = await apiClient.GET('/api/me/question-groups/{questionGroupId}/answers', {
+    params: { path: { questionGroupId: props.questionGroup.id } },
   })
+  if (error) throw new Error(`自分の回答の取得に失敗しました: ${error.message}`)
   return data
 }
+
+const {
+  data: myAnswers,
+  isFetchedAfterMount,
+  isSuccess,
+  refetch,
+} = useQuery({
+  queryKey: computed(() => qk.me.questionGroupAnswers(props.questionGroup.id)),
+  queryFn: getMyAnswers,
+})
 
 const answersMap = reactive<Record<number, AnswerData>>({})
 const originalMap = reactive<Record<number, AnswerData>>({})
 
-// getMyAnswers の結果をリアクティブ変数 answersMap に格納する
-const refreshAnswersMap = async () => {
+// 取得した回答を編集用の answersMap に反映する。
+const applyAnswers = (answers: Awaited<ReturnType<typeof getMyAnswers>>) => {
   for (const question of props.questionGroup.questions) {
     switch (question.type) {
       case 'free_text':
@@ -74,9 +73,8 @@ const refreshAnswersMap = async () => {
     }
   }
 
-  const myAnswers = await getMyAnswers()
-  isAnswered.value = myAnswers.length > 0
-  for (const answer of myAnswers) {
+  isAnswered.value = answers.length > 0
+  for (const answer of answers) {
     switch (answer.type) {
       case 'free_text': {
         answersMap[answer.questionId] = { id: answer.id, value: answer.content }
@@ -105,6 +103,14 @@ const refreshAnswersMap = async () => {
 
   isReady.value = true
 }
+
+watch(
+  myAnswers,
+  (answers) => {
+    if (answers && !inEditMode.value) applyAnswers(answers)
+  },
+  { immediate: true },
+)
 
 // 質問配列を 1 列 / 2 列ユニットに整形する
 const getQuestionUnits = (questions: Question[]): { size: 1 | 2; questions: Question[] }[] => {
@@ -144,7 +150,11 @@ const allChecked = computed(() =>
 
 // 回答受付中の質問が 1 つ以上存在するか。もし false ならばそもそも編集モードに入れない
 const isEditable = computed(
-  () => isReady.value && isOperable.value && props.questionGroup.questions.some((q) => q.isOpen),
+  () =>
+    isFetchedAfterMount.value &&
+    isSuccess.value &&
+    isOperable.value &&
+    props.questionGroup.questions.some((q) => q.isOpen),
 )
 
 // 回答が変更されたかどうかを判定
@@ -164,7 +174,8 @@ const isAnswerChanged = (questionId: number) => {
 // 編集を終了
 const quitEditMode = async () => {
   inEditMode.value = false
-  await refreshAnswersMap()
+  const { data } = await refetch()
+  if (data) applyAnswers(data)
 }
 
 // 回答の更新
@@ -246,10 +257,6 @@ const saveAnswersMutation = useMutation({
     }
   },
   onSuccess: async () => {
-    // 回答を保存した後は必ず最新データを取得するために invalidate
-    await queryClient.invalidateQueries({
-      queryKey: qk.me.questionGroupAnswers(props.questionGroup.id),
-    })
     await queryClient.invalidateQueries({
       queryKey: qk.camps.activities(props.camp.id),
     })
@@ -262,8 +269,6 @@ const saveAnswersMutation = useMutation({
     await quitEditMode()
   },
 })
-
-onMounted(refreshAnswersMap)
 
 // 回答と参加情報のどちらが先に届いても、未回答なら編集モードで開く。
 watch(isEditable, (editable) => {

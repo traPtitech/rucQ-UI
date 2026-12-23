@@ -3,12 +3,14 @@ import { persistQueryClient } from '@tanstack/query-persist-client-core'
 import { createAsyncStoragePersister } from '@tanstack/query-async-storage-persister'
 import localforage from 'localforage'
 
+const oneDay = 24 * 60 * 60 * 1000
+
 // キャッシュの設定
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      gcTime: 7 * 24 * 60 * 60 * 1000, // 1週間
-      staleTime: 60 * 60 * 1000, // 1h
+      gcTime: oneDay,
+      staleTime: 0,
     },
   },
 })
@@ -28,7 +30,7 @@ const asyncPersister = createAsyncStoragePersister({
 const [unsubscribe, restorePromise] = persistQueryClient({
   queryClient,
   persister: asyncPersister,
-  maxAge: 7 * 24 * 60 * 60 * 1000, // 永続化キャッシュの寿命
+  maxAge: oneDay, // 最後に保存されたスナップショット全体の有効期間
   // API の接続先ごとにキャッシュを分離する。
   buster: `${__APP_VERSION__}:${import.meta.env.MODE}`,
   dehydrateOptions: {
