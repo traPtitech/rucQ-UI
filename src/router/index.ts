@@ -56,36 +56,11 @@ const router = createRouter({
 })
 
 // ナビゲーションガード
-router.beforeEach((to, from, next) => {
-  try {
-    const campStore = useCampStore()
-    const timeStore = useTimeStore()
-
-    // トップページの場合
-    if (to.path === '/') {
-      if (to.query.back === 'true') {
-        next() // 明示的にトップページに戻る場合はリダイレクトしない
-        return
-      }
-
-      // 公開済みの最新合宿は、参加登録の有無に関わらず終了までは直接開く
-      if (!timeStore.isCampEnded(campStore.latestCamp)) {
-        next(`/${campStore.latestCamp.displayId}`)
-        // latestCamp が存在しない場合、campStore.latestCamp の呼び出し時点でエラーが生じ、
-        // 外側の try-catch によってトップページに導かれる
-        // 各コンポーネントにおける latestCamp の存在が保証され、エラーハンドリングを書く必要がなくて嬉しい
-        return
-      }
-      next()
-      return
-    }
-
-    next()
-    return
-  } catch (error) {
-    console.error(error)
-    if (to.path !== '/') next('/')
-    return
+router.beforeEach((to) => {
+  if (to.path !== '/' || to.query.back === 'true') return
+  const latestCamp = useCampStore().allCamps[0]
+  if (latestCamp && !useTimeStore().isCampEnded(latestCamp)) {
+    return `/${latestCamp.displayId}`
   }
 })
 

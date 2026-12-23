@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { showCacheReset } from './cacheReset'
+import { showCacheReset } from './cache/cacheReset'
 import { useRouter } from 'vue-router'
 
 const router = useRouter()

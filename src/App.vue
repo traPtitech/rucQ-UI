@@ -1,10 +1,13 @@
 <script setup lang="ts">
-import CacheResetDialog from '@/components/layout/CacheResetDialog.vue'
+import CacheResetDialog from '@/components/layout/cache/CacheResetDialog.vue'
+import { startupError } from '@/lib/startup'
+import StartupErrorView from '@/views/StartupErrorView.vue'
 </script>
 
 <template>
   <v-app>
-    <router-view />
+    <startup-error-view v-if="startupError" />
+    <router-view v-else />
     <cache-reset-dialog />
     <VueQueryDevtools />
   </v-app>
