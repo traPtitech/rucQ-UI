@@ -43,19 +43,13 @@ export async function resetCache() {
   queryClient.clear()
   await asyncPersister.removeClient()
 
-  const scope = new URL(import.meta.env.BASE_URL, location.origin).href
-  const registration =
-    'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration(scope) : undefined
-  if (registration?.scope === scope && import.meta.env.MODE !== 'msw') {
-    await registration.unregister()
+  if ('serviceWorker' in navigator) {
+    const registrations = await navigator.serviceWorker.getRegistrations()
+    await Promise.all(registrations.map((registration) => registration.unregister()))
   }
   if ('caches' in window) {
     const names = await caches.keys()
-    await Promise.all(
-      names
-        .filter((name) => name.startsWith('workbox-') && name.endsWith(`-${scope}`))
-        .map((name) => caches.delete(name)),
-    )
+    await Promise.all(names.map((name) => caches.delete(name)))
   }
   location.reload()
 }
