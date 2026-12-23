@@ -82,6 +82,7 @@ export default defineConfig(({ mode }) => {
         workbox: {
           disableDevLogs: true, // workbox のログを無効化
           globPatterns: ['**/*.{js,css,html,svg,png,jpg,webp,woff2}'],
+          ignoreURLParametersMatching: [/^v$/],
           // OAuth callbacks must reach the authentication proxy.
           navigateFallbackDenylist: [/^\/api/, /^\/login/, /^\/_oauth/],
         },
