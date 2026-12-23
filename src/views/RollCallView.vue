@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import HeaderButton from '@/components/layout/HeaderButton.vue'
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useCampStore, useUserStore } from '@/store'
@@ -70,7 +69,6 @@ const channelUrl = computed(() => `https://q.trap.jp/channels/${import.meta.env.
 </script>
 
 <template>
-  <header-button floating />
   <div :class="$style.container">
     <background-pattern variant="light" />
     <v-btn

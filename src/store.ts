@@ -2,7 +2,8 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import type { components } from '@/api/schema'
 import { apiClient } from '@/api/apiClient'
-import { useQuery, useQueryClient } from '@tanstack/vue-query'
+import { isLoginAttempt } from '@/lib/auth'
+import { queryOptions, useQuery, useQueryClient } from '@tanstack/vue-query'
 import { qk } from '@/api/queries/keys'
 
 type User = components['schemas']['UserResponse']
@@ -13,23 +14,28 @@ export const useUserStore = defineStore('user', () => {
   const queryClient = useQueryClient()
 
   const initUser = async () => {
-    try {
-      user.value = await queryClient.fetchQuery({
-        queryKey: qk.me.all,
-        networkMode: 'always',
-        staleTime: 0,
-        queryFn: async () => {
-          const { data, error } = await apiClient.GET('/api/me')
-          if (error) throw new Error(`ユーザー情報の取得に失敗しました: ${error.message}`)
-          return data
-        },
-      })
-    } catch (error) {
-      // 通信できない場合のみ、キャッシュを使って閲覧を続ける。
-      const cached = queryClient.getQueryData<User>(qk.me.all)
-      if (!(error instanceof TypeError) || !cached || location.pathname === '/login') throw error
+    const options = queryOptions({
+      queryKey: qk.me.all,
+      networkMode: 'always',
+      staleTime: 0,
+      queryFn: async () => {
+        const { data, error } = await apiClient.GET('/api/me')
+        if (error) throw new Error(`ユーザー情報の取得に失敗しました: ${error.message}`)
+        return data
+      },
+    })
+    const cached = queryClient.getQueryData<User>(qk.me.all)
+    // ログイン直後は認証を確認してからループ防止用の目印を消す。
+    if (cached !== undefined && !isLoginAttempt()) {
       user.value = cached
+      void queryClient
+        .query(options)
+        .then((data) => (user.value = data))
+        .catch(console.error)
+      return
     }
+
+    user.value = await queryClient.query(options)
   }
 
   return {
@@ -54,47 +60,40 @@ export const useCampStore = defineStore('camp', () => {
     queryKey: computed(() => qk.camps.participants(latestCamp.value?.id ?? 0)),
     enabled: false,
   })
-  const registrationState = ref<'checking' | 'ready' | 'error'>('checking')
-  const hasRegisteredLatest = computed(
-    () =>
-      registrationState.value === 'ready' &&
-      !!participants.data.value?.some((user) => user.id === userStore.user.id),
+  const hasRegistrationError = computed(
+    () => !camps.isFetching.value && (camps.isError.value || participants.isError.value),
+  )
+  const hasRegisteredLatest = computed(() =>
+    participants.data.value?.some((user) => user.id === userStore.user.id),
   )
 
   const refreshCamp = async () => {
-    registrationState.value = 'checking'
-    try {
-      const list = await queryClient.fetchQuery({
+    const list = await queryClient.query({
+      networkMode: 'always',
+      staleTime: 0,
+      queryKey: qk.camps.lists(),
+      queryFn: async () => {
+        const { data, error } = await apiClient.GET('/api/camps')
+        if (error) throw new Error(`合宿情報の取得に失敗しました: ${error.message}`)
+        return data
+          .filter((camp) => !camp.isDraft)
+          .sort((a, b) => new Date(b.dateStart).getTime() - new Date(a.dateStart).getTime())
+      },
+    })
+    const latest = list[0]
+    if (latest) {
+      await queryClient.query({
         networkMode: 'always',
         staleTime: 0,
-        queryKey: qk.camps.lists(),
+        queryKey: qk.camps.participants(latest.id),
         queryFn: async () => {
-          const { data, error } = await apiClient.GET('/api/camps')
-          if (error) throw new Error(`合宿情報の取得に失敗しました: ${error.message}`)
+          const { data, error } = await apiClient.GET('/api/camps/{campId}/participants', {
+            params: { path: { campId: latest.id } },
+          })
+          if (error) throw new Error(`合宿参加者情報の取得に失敗しました: ${error.message}`)
           return data
-            .filter((camp) => !camp.isDraft)
-            .sort((a, b) => new Date(b.dateStart).getTime() - new Date(a.dateStart).getTime())
         },
       })
-      const latest = list[0]
-      if (latest) {
-        await queryClient.fetchQuery({
-          networkMode: 'always',
-          staleTime: 0,
-          queryKey: qk.camps.participants(latest.id),
-          queryFn: async () => {
-            const { data, error } = await apiClient.GET('/api/camps/{campId}/participants', {
-              params: { path: { campId: latest.id } },
-            })
-            if (error) throw new Error(`合宿参加者情報の取得に失敗しました: ${error.message}`)
-            return data
-          },
-        })
-      }
-      registrationState.value = 'ready'
-    } catch (error) {
-      registrationState.value = 'error'
-      throw error
     }
   }
 
@@ -107,19 +106,13 @@ export const useCampStore = defineStore('camp', () => {
     return camp
   }
 
-  const checkRegistrationTarget = (campId: number) => {
-    const latest = latestCamp.value
-    if (
-      latest?.id !== campId ||
-      !latest.isRegistrationOpen ||
-      registrationState.value !== 'ready'
-    ) {
-      throw new Error('参加登録の対象を確認できませんでした。')
-    }
+  const invalidateDashboard = async (campId: number) => {
+    const queryKey = qk.camps.dashboard(campId)
+    await queryClient.cancelQueries({ queryKey, exact: true })
+    await queryClient.invalidateQueries({ queryKey, exact: true })
   }
 
   const register = async (campId: number) => {
-    checkRegistrationTarget(campId)
     const { error } = await apiClient.POST('/api/camps/{campId}/register', {
       params: { path: { campId: campId } },
     })
@@ -134,11 +127,10 @@ export const useCampStore = defineStore('camp', () => {
       }
       return [...participants, userStore.user]
     })
-    await queryClient.invalidateQueries({ queryKey: qk.camps.dashboard(campId) })
+    await invalidateDashboard(campId)
   }
 
   const unregister = async (campId: number) => {
-    checkRegistrationTarget(campId)
     const { error } = await apiClient.DELETE('/api/camps/{campId}/register', {
       params: { path: { campId } },
     })
@@ -149,7 +141,7 @@ export const useCampStore = defineStore('camp', () => {
     queryClient.setQueryData<User[]>(participantsKey, (participants) =>
       participants?.filter((participant) => participant.id !== userStore.user.id),
     )
-    await queryClient.invalidateQueries({ queryKey: qk.camps.dashboard(campId) })
+    await invalidateDashboard(campId)
   }
 
   // 指定した合宿がユーザーにとって操作可能かどうかを判定
@@ -160,12 +152,12 @@ export const useCampStore = defineStore('camp', () => {
   const isOperable = (camp: Camp) => {
     // 最新の合宿かつ登録済みで、かつ終了していない場合のみ操作可能
     if (latestCamp.value?.id !== camp.id) return false
-    return hasRegisteredLatest.value && !timeStore.isCampEnded(camp)
+    return hasRegisteredLatest.value === true && !timeStore.isCampEnded(latestCamp.value)
   }
 
   return {
     refreshCamp,
-    registrationState,
+    hasRegistrationError,
     getCampByDisplayId,
     latestCamp: computed(() => {
       // latestCamp が初期化されていない場合、外から latestCamp を呼び出した瞬間にエラーが生じる

@@ -1,4 +1,3 @@
-import { AuthenticationError } from '@/api/apiClient'
 import { createApp } from 'vue'
 import router from '@/router'
 import { createPinia } from 'pinia'
@@ -16,11 +15,21 @@ import '@fontsource-variable/reddit-sans' // 'Reddit Sans Variable'
 import '@fontsource-variable/roboto' // 'Roboto Variable'
 
 import App from './App.vue'
-import { startupError, finishLogin, handleStartupError } from './lib/startup'
+import { AuthenticationError, isLoginAttempt, startupError } from './lib/auth'
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
 const app = createApp(App)
 const pinia = createPinia()
+
+// 画面の表示に失敗した場合も、再試行とキャッシュ削除を案内する。
+const showApplicationError = (error: unknown) => {
+  console.error(error)
+  if (!startupError.value) {
+    startupError.value = '画面を表示できませんでした。再試行するか、キャッシュを削除してください。'
+  }
+}
+app.config.errorHandler = showApplicationError
+router.onError(showApplicationError)
 
 if (import.meta.env.DEV) {
   // 開発時だけ用いるtanstack queryのdevtools, キャッシュの中身が見れる
@@ -32,6 +41,11 @@ app.use(vuetify)
 app.use(VueQueryPlugin, { queryClient })
 
 async function initializeApp() {
+  if (location.pathname === '/login') {
+    location.replace('/?login=1')
+    return
+  }
+
   if (import.meta.env.DEV && import.meta.env.MODE === 'msw') {
     const controller = navigator.serviceWorker.controller
 
@@ -64,13 +78,10 @@ async function initializeApp() {
   const knownCamp = campStore.allCamps.some((camp) => camp.displayId === campname)
   const refresh = campStore.refreshCamp()
   if (knownCamp) {
-    // 既知の合宿はすぐに閲覧可能にする。参加登録は確認が済むまで待つ。
-    void refresh.catch((error: unknown) => {
-      if (error instanceof AuthenticationError) handleStartupError(error)
-      else console.error(error)
-    })
+    // キャッシュにある合宿は表示を先に進める。
+    void refresh.catch(console.error)
   } else {
-    // 未知の URL や空の一覧では、最新情報を取得してから行き先を決める。
+    // 未知の URL は最新の合宿一覧を取得してから判定する。
     try {
       await refresh
     } catch (error) {
@@ -82,7 +93,12 @@ async function initializeApp() {
         throw error
     }
   }
-  finishLogin(router.options.history)
+  window.addEventListener('online', () => {
+    if (campStore.hasRegistrationError) void campStore.refreshCamp().catch(console.error)
+  })
+  if (isLoginAttempt()) {
+    router.options.history.replace('/')
+  }
   app.use(router)
   app.mount('#app')
 
@@ -92,6 +108,9 @@ async function initializeApp() {
 }
 
 initializeApp().catch((error: unknown) => {
-  handleStartupError(error)
+  console.error(error)
+  if (!(error instanceof AuthenticationError) && !startupError.value) {
+    startupError.value = '通信環境を確認してもう一度お試しください。'
+  }
   if (startupError.value) app.mount('#app')
 })
