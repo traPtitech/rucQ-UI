@@ -83,6 +83,9 @@ async function initializeApp() {
         throw error
     }
   }
+  window.addEventListener('online', () => {
+    if (campStore.hasRegistrationError) void campStore.refreshCamp().catch(console.error)
+  })
   if (isLoginAttempt()) {
     router.options.history.replace('/')
   }

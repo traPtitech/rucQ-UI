@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import UserIcon from '@/components/generic/UserIcon.vue'
 import { useCampStore } from '@/store'
 
+const props = defineProps<{ campId: number }>()
 const campStore = useCampStore()
 
 const dialog = ref(false)
@@ -18,7 +19,7 @@ const executeUnregistration = async () => {
   shouldUnregister.value = false
 
   try {
-    await campStore.unregister(campStore.latestCamp.id)
+    await campStore.unregister(props.campId)
   } catch (error) {
     console.error('参加取り消しの処理でエラーが発生しました:', error)
   }

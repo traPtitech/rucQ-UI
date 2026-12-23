@@ -67,16 +67,10 @@ const retryRegistration = () => campStore.refreshCamp().catch(console.error)
 <template>
   <div v-if="questionGroups" :class="$style.container">
     <div v-if="isRegisteredOpen">
-      <div v-if="campStore.registrationState === 'checking'" :class="$style.registrationLoading">
-        <div :class="$style.hiddenCard" inert aria-hidden="true">
-          <register-camp-button />
-        </div>
-        <div :class="$style.loadingSpinner">
-          <v-progress-circular indeterminate color="primary" size="32" aria-label="参加状況を確認中" />
-        </div>
-      </div>
+      <unregister-camp-button v-if="isRegistered" :camp-id="displayCamp.id" />
+      <register-camp-button v-else-if="isRegistered === false" :camp-id="displayCamp.id" />
       <v-alert
-        v-else-if="campStore.registrationState === 'error'"
+        v-else-if="campStore.hasRegistrationError"
         type="warning"
         :class="$style.registrationAlert"
       >
@@ -85,8 +79,19 @@ const retryRegistration = () => campStore.refreshCamp().catch(console.error)
           <v-btn variant="text" @click="retryRegistration">再試行</v-btn>
         </template>
       </v-alert>
-      <unregister-camp-button v-else-if="isRegistered" />
-      <register-camp-button v-else />
+      <div v-else :class="$style.registrationLoading">
+        <div :class="$style.hiddenCard" inert aria-hidden="true">
+          <register-camp-button :camp-id="displayCamp.id" />
+        </div>
+        <div :class="$style.loadingSpinner">
+          <v-progress-circular
+            indeterminate
+            color="primary"
+            size="32"
+            aria-label="参加状況を確認中"
+          />
+        </div>
+      </div>
     </div>
     <room-info v-if="dashboard?.room" :room="dashboard?.room" />
     <payment-info v-else :is-ready="isReady" :payment="dashboard?.payment" />

@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import UserIcon from '@/components/generic/UserIcon.vue'
 import { useCampStore } from '@/store'
 
+const props = defineProps<{ campId: number }>()
 const campStore = useCampStore()
 
 const dialog = ref(false)
@@ -18,7 +19,7 @@ const executeRegistration = async () => {
   shouldRegister.value = false
 
   try {
-    await campStore.register(campStore.latestCamp.id)
+    await campStore.register(props.campId)
   } catch (error) {
     console.error('参加登録の処理でエラーが発生しました:', error)
   }
