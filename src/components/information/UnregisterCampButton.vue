@@ -4,7 +4,7 @@ import UserIcon from '@/components/generic/UserIcon.vue'
 import { useCampStore } from '@/store'
 
 const props = defineProps<{ campId: number }>()
-const busy = ref(false)
+const loading = ref(false)
 const failed = ref(false)
 const campStore = useCampStore()
 
@@ -15,8 +15,8 @@ const openDialog = () => {
 }
 
 const confirmUnregistration = async () => {
-  if (busy.value) return
-  busy.value = true
+  if (loading.value) return
+  loading.value = true
   failed.value = false
   try {
     await campStore.unregister(props.campId)
@@ -25,7 +25,7 @@ const confirmUnregistration = async () => {
     console.error(error)
     failed.value = true
   } finally {
-    busy.value = false
+    loading.value = false
   }
 }
 </script>
@@ -49,7 +49,7 @@ const confirmUnregistration = async () => {
     </div>
   </v-card>
 
-  <v-dialog v-model="dialog" width="400" :persistent="busy">
+  <v-dialog v-model="dialog" width="400" :persistent="loading">
     <v-card>
       <v-card-title class="text-h6 font-weight-bold"> 参加取り消しの確認 </v-card-title>
 
@@ -62,10 +62,15 @@ const confirmUnregistration = async () => {
 
       <v-card-actions class="pa-4 pt-2">
         <v-spacer />
-        <v-btn variant="text" class="text-none" :disabled="busy" @click="dialog = false">
+        <v-btn variant="text" class="text-none" :disabled="loading" @click="dialog = false">
           キャンセル
         </v-btn>
-        <v-btn color="error" class="text-none ml-2" :loading="busy" @click="confirmUnregistration">
+        <v-btn
+          color="error"
+          class="text-none ml-2"
+          :loading="loading"
+          @click="confirmUnregistration"
+        >
           参加を取り消す
         </v-btn>
       </v-card-actions>
