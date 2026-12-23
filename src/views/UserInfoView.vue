@@ -75,7 +75,11 @@ const retryRegistration = () => campStore.refreshCamp().catch(console.error)
           <v-progress-circular indeterminate color="primary" size="32" aria-label="参加状況を確認中" />
         </div>
       </div>
-      <v-alert v-else-if="campStore.registrationState === 'error'" type="warning">
+      <v-alert
+        v-else-if="campStore.registrationState === 'error'"
+        type="warning"
+        :class="$style.registrationAlert"
+      >
         参加状況を確認できませんでした。
         <template #append>
           <v-btn variant="text" @click="retryRegistration">再試行</v-btn>
@@ -98,6 +102,11 @@ const retryRegistration = () => campStore.refreshCamp().catch(console.error)
 </template>
 
 <style module>
+.registrationAlert :global(.v-alert__prepend),
+.registrationAlert :global(.v-alert__append) {
+  align-self: center;
+}
+
 .registrationLoading {
   position: relative;
   display: flow-root;
