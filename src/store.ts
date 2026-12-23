@@ -54,9 +54,6 @@ export const useCampStore = defineStore('camp', () => {
   const userStore = useUserStore()
   const campsOptions = queryOptions({
     queryKey: qk.camps.lists(),
-    networkMode: 'always',
-    staleTime: 0,
-    retry: false,
     queryFn: async () => {
       const { data, error } = await apiClient.GET('/api/camps')
       if (error) throw new Error(`合宿情報の取得に失敗しました: ${error.message}`)
@@ -65,13 +62,11 @@ export const useCampStore = defineStore('camp', () => {
         .sort((a, b) => new Date(b.dateStart).getTime() - new Date(a.dateStart).getTime())
     },
   })
-  const participantsOptions = (campId: number) =>
+  const participantsOptions = (campId: number | undefined) =>
     queryOptions({
-      queryKey: qk.camps.participants(campId),
-      networkMode: 'always',
-      staleTime: 0,
-      retry: false,
+      queryKey: qk.camps.participants(campId ?? 0),
       queryFn: async () => {
+        if (campId === undefined) throw new Error('最新の合宿情報が初期化されていません')
         const { data, error } = await apiClient.GET('/api/camps/{campId}/participants', {
           params: { path: { campId } },
         })
@@ -83,20 +78,12 @@ export const useCampStore = defineStore('camp', () => {
   const camps = useQuery(campsOptions)
   const allCamps = computed(() => camps.data.value ?? [])
   const latestCamp = computed(() => allCamps.value[0])
-  const participants = useQuery(
-    computed(() => {
-      const campId = latestCamp.value?.id
-      if (campId === undefined) {
-        return { ...participantsOptions(0), queryFn: (): Promise<User[]> => Promise.resolve([]) }
-      }
-      return participantsOptions(campId)
-    }),
-  )
+  const latestParticipants = useQuery(computed(() => participantsOptions(latestCamp.value?.id)))
   const hasRegistrationError = computed(
-    () => !camps.isFetching.value && (camps.isError.value || participants.isError.value),
+    () => !camps.isFetching.value && (camps.isError.value || latestParticipants.isError.value),
   )
   const hasRegisteredLatest = computed(() =>
-    participants.data.value?.some((user) => user.id === userStore.user.id),
+    latestParticipants.data.value?.some((user) => user.id === userStore.user.id),
   )
 
   const refreshCamp = async () => {
