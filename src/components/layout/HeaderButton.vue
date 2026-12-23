@@ -5,6 +5,7 @@ import HeaderButtonList from './HeaderButtonList.vue'
 import { useTimeStore } from '@/store'
 import { computed } from 'vue'
 import { useCampStore } from '@/store'
+defineProps<{ floating?: boolean }>()
 const route = useRoute()
 const { xs } = useDisplay()
 const timeStore = useTimeStore()
@@ -34,7 +35,13 @@ const campIconUrl = computed(() => {
 </script>
 
 <template>
-  <v-app-bar v-if="xs" elevation="2" color="white" density="comfortable" :class="$style.appBar">
+  <v-app-bar
+    v-if="xs && !floating"
+    elevation="2"
+    color="white"
+    density="comfortable"
+    :class="$style.appBar"
+  >
     <template #prepend>
       <img :src="campIconUrl" alt="rucQ Icon" width="44" height="44" :class="$style.icon" />
     </template>
