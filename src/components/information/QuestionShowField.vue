@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import type { components } from '@/api/schema'
 import { computed } from 'vue'
+import type { AnswerValue } from './questionAnswer'
 
 type Question = components['schemas']['QuestionResponse']
 
 const props = defineProps<{
   question: Question
-  value: string | number | number[] | undefined
+  value: AnswerValue | null | undefined
   isReady: boolean
 }>()
 
@@ -14,16 +15,18 @@ const props = defineProps<{
 // 初回読み込み時の v-label の移動アニメーションを発生させないようにするため
 
 const displayValue = computed(() => {
+  const value = props.value
   switch (props.question.type) {
     case 'free_text':
-      return props.value as string
+      return typeof value === 'string' ? value : ''
     case 'free_number':
-      return String(props.value)
+      return typeof value === 'string' ? value : typeof value === 'number' ? String(value) : ''
     case 'single':
-      return props.question.options.find((option) => option.id === props.value)?.content ?? ''
+      return props.question.options.find((option) => option.id === value)?.content ?? ''
     case 'multiple':
+      if (!Array.isArray(value)) return ''
       return props.question.options
-        .filter((option) => Array.isArray(props.value) && props.value.includes(option.id))
+        .filter((option) => value.includes(option.id))
         .map((option) => option.content)
         .join(', ')
     default:
@@ -35,7 +38,6 @@ const displayValue = computed(() => {
 <template>
   <div v-if="isReady">
     <v-text-field
-      :key="props.question.id"
       :label="props.question.title"
       variant="underlined"
       :model-value="displayValue"
@@ -45,7 +47,6 @@ const displayValue = computed(() => {
   </div>
   <div v-else>
     <v-text-field
-      :key="props.question.id"
       :label="props.question.title"
       variant="underlined"
       disabled
