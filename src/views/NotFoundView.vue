@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import HeaderButton from '@/components/layout/HeaderButton.vue'
+import { showCacheReset } from '@/components/layout/cache/cacheReset'
 import BackgroundPattern from '@/components/generic/BackgroundPattern.vue'
+
+const version = __APP_VERSION__
 </script>
 
 <template>
@@ -10,6 +13,10 @@ import BackgroundPattern from '@/components/generic/BackgroundPattern.vue'
     <h1 :class="$style.title">Not Found</h1>
     <h2 :class="$style.path">{{ $route.path }}</h2>
     <v-btn class="mt-6" prepend-icon="mdi-arrow-left" to="/?back=true">トップページに戻る</v-btn>
+    <v-btn :class="$style.cacheReset" variant="text" @click="showCacheReset = true"
+      >キャッシュをすべて削除</v-btn
+    >
+    <span :class="$style.version">rucQ-UI v{{ version }}</span>
   </div>
 </template>
 
@@ -22,6 +29,17 @@ import BackgroundPattern from '@/components/generic/BackgroundPattern.vue'
   height: 100%;
   color: white;
   position: relative;
+}
+
+.cacheReset {
+  position: absolute;
+  bottom: 48px;
+}
+
+.version {
+  position: absolute;
+  bottom: 24px;
+  font-size: 14px;
 }
 
 .title {

@@ -50,12 +50,7 @@ const campIconUrl = computed(() => {
     </v-app-bar-title>
     <v-menu>
       <template #activator="{ props: activatorProps }">
-        <v-btn
-          aria-label="メニュー"
-          icon="mdi-dots-horizontal"
-          v-bind="activatorProps"
-          color="primary"
-        ></v-btn>
+        <v-btn icon="mdi-dots-horizontal" v-bind="activatorProps" color="primary"></v-btn>
       </template>
       <header-button-list />
     </v-menu>
@@ -65,7 +60,6 @@ const campIconUrl = computed(() => {
       <template #activator="{ props: activatorProps }">
         <v-btn
           density="comfortable"
-          aria-label="メニュー"
           icon="mdi-dots-horizontal"
           v-bind="activatorProps"
           color="white"

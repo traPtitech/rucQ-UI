@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { components } from '@/api/schema'
 import { apiClient } from '@/api/apiClient'
-import { ref, computed, onMounted, reactive, toRaw } from 'vue'
+import { ref, computed, onMounted, reactive, toRaw, watch } from 'vue'
 import { useCampStore } from '@/store'
 import QuestionGroupEditor from '@/components/information/QuestionGroupEditor.vue'
 import QuestionGroupViewer from '@/components/information/QuestionGroupViewer.vue'
@@ -114,10 +114,6 @@ const refreshAnswersMap = async () => {
   if (cached) applyAnswers(cached)
   applyAnswers(await getMyAnswers())
   answersCurrent.value = true
-  if (!isAnswered.value && isOperable.value) {
-    // まだ回答が一つも存在せず、かつ操作可能な場合デフォルトで編集モードにする
-    inEditMode.value = true
-  }
 }
 
 // 質問配列を 1 列 / 2 列ユニットに整形する
@@ -279,11 +275,16 @@ const saveAnswersMutation = useMutation({
 })
 
 onMounted(refreshAnswersMap)
+
+// 回答と参加情報のどちらが先に届いても、未回答なら編集モードで開く。
+watch(isEditable, (editable) => {
+  if (editable && !isAnswered.value) inEditMode.value = true
+})
 </script>
 
 <template>
   <question-group-editor
-    v-if="inEditMode"
+    v-if="inEditMode && isOperable"
     :question-group="props.questionGroup"
     :answers-map="answersMap"
     :all-checked="allChecked"
