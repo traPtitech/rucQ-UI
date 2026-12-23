@@ -51,7 +51,7 @@ const campName = computed(() => displayCamp.value?.name)
           '--router-view-top-offset': routerViewPadding,
         }"
       >
-        <router-view />
+        <router-view :key="displayCamp.id" />
       </div>
     </v-main>
   </template>

@@ -24,7 +24,11 @@ const displayCamp = campStore.getCampByDisplayId(route.params.campname as string
 const isRegistered = computed(() => campStore.hasRegisteredLatest)
 
 // 質問グループ一覧
-const { data: questionGroups } = useQuery<QuestionGroup, Error>({
+const {
+  data: questionGroups,
+  isError: questionsFailed,
+  refetch: reloadQuestions,
+} = useQuery<QuestionGroup, Error>({
   queryKey: qk.camps.questionGroups(displayCamp.id),
   queryFn: async () => {
     const { data, error } = await apiClient.GET('/api/camps/{campId}/question-groups', {
@@ -38,6 +42,8 @@ const { data: questionGroups } = useQuery<QuestionGroup, Error>({
 // ダッシュボード（支払い/部屋情報）
 const {
   data: dashboard,
+  isError: dashboardFailed,
+  refetch: reloadDashboard,
   isPending: isPendingDashboard,
   isFetching: isFetchingDashboard,
 } = useQuery<Dashboard | null, Error>({
@@ -65,7 +71,7 @@ const retryRegistration = () => campStore.refreshCamp().catch(console.error)
 </script>
 
 <template>
-  <div v-if="questionGroups" :class="$style.container">
+  <div :class="$style.container">
     <div v-if="isRegisteredOpen">
       <v-progress-linear
         v-if="campStore.registrationState === 'checking'"
@@ -79,13 +85,30 @@ const retryRegistration = () => campStore.refreshCamp().catch(console.error)
       <unregister-camp-button v-else-if="isRegistered" :camp-id="displayCamp.id" />
       <register-camp-button v-else :camp-id="displayCamp.id" />
     </div>
+    <v-alert v-if="dashboardFailed" type="warning">
+      部屋・支払い情報を更新できませんでした。
+      <v-btn variant="text" @click="reloadDashboard()">再試行</v-btn>
+    </v-alert>
     <room-info v-if="dashboard?.room" :room="dashboard?.room" />
-    <payment-info v-else :is-ready="isReady" :payment="dashboard?.payment" />
+    <payment-info
+      v-else-if="!dashboardFailed || dashboard"
+      :is-ready="isReady"
+      :payment="dashboard?.payment"
+    />
     <div :class="$style.heading">合宿オプション</div>
-    <div :class="$style.questionGroups">
+    <v-alert v-if="questionsFailed" type="warning">
+      質問一覧を更新できませんでした。
+      <v-btn variant="text" @click="reloadQuestions()">再試行</v-btn>
+    </v-alert>
+    <v-progress-linear v-else-if="!questionGroups" indeterminate aria-label="質問一覧を取得中" />
+    <div v-if="questionGroups" :class="$style.questionGroups">
       <masonry-wall :items="questionGroups" :column-width="300" :gap="16">
         <template #default="{ item: questionGroup }">
-          <question-group-panel :question-group="questionGroup" :camp="displayCamp" />
+          <question-group-panel
+            :key="questionGroup.id"
+            :question-group="questionGroup"
+            :camp="displayCamp"
+          />
         </template>
       </masonry-wall>
     </div>

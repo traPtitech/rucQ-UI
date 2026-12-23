@@ -9,10 +9,14 @@
 
 		@assets {
 			path /assets/*
+			file
 		}
 		header @assets Cache-Control "max-age=31536000, immutable"
 
-		try_files {path} /index.html
+		@pages not path /assets/*
+		route @pages {
+			try_files {path} /index.html
+		}
 		file_server {
 			precompressed br gzip
 		}

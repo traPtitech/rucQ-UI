@@ -14,6 +14,7 @@ const props = defineProps<{
   questionGroup: QuestionGroup
   answersMap: Record<number, AnswerData>
   allChecked: boolean
+  saving: boolean
   isAnswered: boolean
   getQuestionUnits: (questions: Question[]) => {
     size: 1 | 2
@@ -48,6 +49,7 @@ const questionUnits = computed(() => props.getQuestionUnits(props.questionGroup.
             icon="mdi-close"
             base-color="transparent"
             class="text-white"
+            :disabled="saving"
             @click="emit('close')"
           />
           <div v-else :class="$style.deadline">
@@ -59,7 +61,7 @@ const questionUnits = computed(() => props.getQuestionUnits(props.questionGroup.
     </template>
     <v-card-text class="bg-white pt-4">
       <markdown-preview :mdtext="questionGroup.description ?? ''" />
-      <div :class="$style.editContent">
+      <div :class="$style.editContent" :inert="saving">
         <div v-for="(unit, index) in questionUnits" :key="index">
           <div v-if="unit.size === 1" :class="$style.unitColumns">
             <question-edit-field
@@ -94,7 +96,8 @@ const questionUnits = computed(() => props.getQuestionUnits(props.questionGroup.
         variant="flat"
         color="primary"
         :class="$style.save"
-        :disabled="!props.allChecked"
+        :loading="saving"
+        :disabled="saving || !props.allChecked"
         @click="emit('save')"
       >
         <span class="font-weight-medium">保存</span>

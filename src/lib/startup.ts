@@ -6,7 +6,7 @@ export const startupError = ref('')
 const returnKey = 'rucq:login-return'
 const isLogin = location.pathname === '/login'
 
-export function finishLogin(history: RouterHistory) {
+export function finishLogin(history: Pick<RouterHistory, 'replace'>) {
   try {
     if (isLogin) {
       const target = new URL(sessionStorage.getItem(returnKey) ?? '/', location.origin)

@@ -82,8 +82,31 @@ export default defineConfig(({ mode }) => {
         workbox: {
           disableDevLogs: true, // workbox のログを無効化
           globPatterns: ['**/*.{js,css,html,svg,png,jpg,webp,woff2}'],
-          // OAuth callbacks must reach the authentication proxy.
-          navigateFallbackDenylist: [/^\/api/, /^\/login/, /^\/_oauth/],
+          // 通常のページ遷移は配信中の HTML を使い、通信できない場合だけ保存済みの HTML を使う。
+          // API・認証・静的ファイルのリクエストには SPA の HTML を返さない。
+          navigateFallback: null,
+          runtimeCaching: [
+            {
+              urlPattern: ({ request, url, sameOrigin }) =>
+                sameOrigin &&
+                request.mode === 'navigate' &&
+                !/^\/(api|login|_oauth|assets)(\/|$)/.test(url.pathname),
+              handler: 'NetworkOnly',
+              options: {
+                precacheFallback: { fallbackURL: '/index.html' },
+                // 端末がキャッシュも破棄していた場合はブラウザの Load failed を避ける。
+                plugins: [
+                  {
+                    handlerDidError: async () =>
+                      new Response(
+                        '<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>rucQ</title><p>rucQ を開けませんでした。通信状況を確認してください。</p><a href="">再読み込み</a></html>',
+                        { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } },
+                      ),
+                  },
+                ],
+              },
+            },
+          ],
         },
         devOptions: { enabled: true },
       }),

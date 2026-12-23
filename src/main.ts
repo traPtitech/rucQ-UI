@@ -61,26 +61,16 @@ async function initializeApp() {
   await useUserStore().initUser()
   const campStore = useCampStore()
   const { campname } = router.resolve(location.pathname).params
-  const knownCamp = campStore.allCamps.some((camp) => camp.displayId === campname)
-  const refresh = campStore.refreshCamp()
-  if (knownCamp) {
-    // 既知の合宿はすぐに閲覧可能にする。参加登録は確認が済むまで待つ。
-    void refresh.catch((error: unknown) => {
-      if (error instanceof AuthenticationError) handleStartupError(error)
-      else console.error(error)
-    })
-  } else {
-    // 未知の URL や空の一覧では、最新情報を取得してから行き先を決める。
-    try {
-      await refresh
-    } catch (error) {
-      if (
-        error instanceof AuthenticationError ||
-        !campStore.allCamps.length ||
-        (campname && !campStore.allCamps.some((camp) => camp.displayId === campname))
-      )
-        throw error
-    }
+  // 一覧の更新前に画面を開くと、古い受付状態や合宿 ID を使ってしまう。
+  try {
+    await campStore.refreshCamp()
+  } catch (error) {
+    const canViewCache = campname
+      ? campStore.allCamps.some((camp) => camp.displayId === campname)
+      : campStore.allCamps.length > 0
+    if (error instanceof AuthenticationError || !canViewCache || location.pathname === '/login')
+      throw error
+    console.error(error)
   }
   finishLogin(router.options.history)
   app.use(router)

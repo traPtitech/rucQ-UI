@@ -13,20 +13,27 @@ export const useUserStore = defineStore('user', () => {
   const queryClient = useQueryClient()
 
   const initUser = async () => {
+    const cached = queryClient.getQueryData<User>(qk.me.all)
     try {
-      user.value = await queryClient.fetchQuery({
+      const currentUser = await queryClient.fetchQuery({
         queryKey: qk.me.all,
         networkMode: 'always',
         staleTime: 0,
         queryFn: async () => {
-          const { data, error } = await apiClient.GET('/api/me')
+          const { data, error } = await apiClient.GET('/api/me', { cache: 'no-cache' })
           if (error) throw new Error(`ユーザー情報の取得に失敗しました: ${error.message}`)
           return data
         },
       })
+      user.value = currentUser
+      if (cached?.id !== currentUser.id) {
+        // 別アカウントの回答やダッシュボードを表示しない。
+        queryClient.removeQueries({
+          predicate: (query) => query.queryKey[0] !== 'me' || query.queryKey.length > 1,
+        })
+      }
     } catch (error) {
       // 通信できない場合のみ、キャッシュを使って閲覧を続ける。
-      const cached = queryClient.getQueryData<User>(qk.me.all)
       if (!(error instanceof TypeError) || !cached || location.pathname === '/login') throw error
       user.value = cached
     }
@@ -69,7 +76,7 @@ export const useCampStore = defineStore('camp', () => {
         staleTime: 0,
         queryKey: qk.camps.lists(),
         queryFn: async () => {
-          const { data, error } = await apiClient.GET('/api/camps')
+          const { data, error } = await apiClient.GET('/api/camps', { cache: 'no-cache' })
           if (error) throw new Error(`合宿情報の取得に失敗しました: ${error.message}`)
           return data
             .filter((camp) => !camp.isDraft)
@@ -84,6 +91,7 @@ export const useCampStore = defineStore('camp', () => {
           queryKey: qk.camps.participants(latest.id),
           queryFn: async () => {
             const { data, error } = await apiClient.GET('/api/camps/{campId}/participants', {
+              cache: 'no-cache',
               params: { path: { campId: latest.id } },
             })
             if (error) throw new Error(`合宿参加者情報の取得に失敗しました: ${error.message}`)

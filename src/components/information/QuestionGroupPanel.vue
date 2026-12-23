@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { components } from '@/api/schema'
 import { apiClient } from '@/api/apiClient'
-import { ref, computed, onMounted, reactive, toRaw } from 'vue'
+import { ref, computed, watch, onMounted, reactive, toRaw } from 'vue'
 import { useCampStore } from '@/store'
 import QuestionGroupEditor from '@/components/information/QuestionGroupEditor.vue'
 import QuestionGroupViewer from '@/components/information/QuestionGroupViewer.vue'
@@ -40,6 +40,7 @@ const getMyAnswers = async () => {
   const key = qk.me.questionGroupAnswers(props.questionGroup.id)
   const data = await queryClient.fetchQuery({
     queryKey: key,
+    networkMode: 'always',
     queryFn: async () => {
       const { data, error } = await apiClient.GET(
         '/api/me/question-groups/{questionGroupId}/answers',
@@ -106,17 +107,20 @@ const applyAnswers = (myAnswers: Awaited<ReturnType<typeof getMyAnswers>>) => {
 }
 
 const answersCurrent = ref(false)
+const answersFailed = ref(false)
 const refreshAnswersMap = async () => {
   answersCurrent.value = false
   const cached = queryClient.getQueryData<Awaited<ReturnType<typeof getMyAnswers>>>(
     qk.me.questionGroupAnswers(props.questionGroup.id),
   )
   if (cached) applyAnswers(cached)
-  applyAnswers(await getMyAnswers())
-  answersCurrent.value = true
-  if (!isAnswered.value && isOperable.value) {
-    // まだ回答が一つも存在せず、かつ操作可能な場合デフォルトで編集モードにする
-    inEditMode.value = true
+  answersFailed.value = false
+  try {
+    applyAnswers(await getMyAnswers())
+    answersCurrent.value = true
+  } catch (error) {
+    console.error(error)
+    answersFailed.value = true
   }
 }
 
@@ -278,25 +282,31 @@ const saveAnswersMutation = useMutation({
   },
 })
 
-onMounted(async () => {
-  await refreshAnswersMap()
-  if (!isAnswered.value && isOperable.value) {
-    // まだ回答が一つも存在せず、かつ操作可能な場合デフォルトで編集モードにする
-    inEditMode.value = true
-  }
+onMounted(refreshAnswersMap)
+watch(isEditable, (editable) => {
+  if (!editable) inEditMode.value = false
+  else if (!isAnswered.value) inEditMode.value = true
 })
 </script>
 
 <template>
+  <v-alert v-if="answersFailed" type="warning">
+    回答を更新できませんでした。
+    <v-btn variant="text" @click="refreshAnswersMap">再試行</v-btn>
+  </v-alert>
+  <v-alert v-if="saveAnswersMutation.isError.value" type="error">
+    回答を保存できませんでした。通信状況を確認し、もう一度保存してください。
+  </v-alert>
   <question-group-editor
     v-if="inEditMode"
     :question-group="props.questionGroup"
     :answers-map="answersMap"
     :all-checked="allChecked"
+    :saving="saveAnswersMutation.isPending.value"
     :is-answered="isAnswered"
     :get-question-units="getQuestionUnits"
     @update:answer="({ questionId, value }) => (answersMap[questionId]!.value = value)"
-    @save="saveAnswersMutation.mutateAsync()"
+    @save="saveAnswersMutation.mutate()"
     @close="quitEditMode"
   />
   <question-group-viewer

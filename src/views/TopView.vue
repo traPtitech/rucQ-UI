@@ -17,15 +17,7 @@ const campStore = useCampStore()
 
 const { allCamps } = storeToRefs(campStore)
 
-// TopViewではlatestCampが存在しない可能性があるため、ラップする
-const latestCamp = computed(() => {
-  try {
-    return campStore.latestCamp
-  } catch (error) {
-    console.error(error)
-    return undefined
-  }
-})
+const latestCamp = computed(() => allCamps.value[0])
 
 const openCamp = async (camp: Camp) => {
   await router.push(`/${camp.displayId}/info`)
