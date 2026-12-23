@@ -106,10 +106,10 @@ export const useCampStore = defineStore('camp', () => {
     return camp
   }
 
-  const invalidateDashboard = async (campId: number) => {
-    const queryKey = qk.camps.dashboard(campId)
-    await queryClient.cancelQueries({ queryKey, exact: true })
-    await queryClient.invalidateQueries({ queryKey, exact: true })
+  const invalidateRegistration = async (campId: number) => {
+    const queryKeys = [qk.camps.participants(campId), qk.camps.dashboard(campId)]
+    await Promise.all(queryKeys.map((queryKey) => queryClient.cancelQueries({ queryKey })))
+    await Promise.all(queryKeys.map((queryKey) => queryClient.invalidateQueries({ queryKey })))
   }
 
   const register = async (campId: number) => {
@@ -118,16 +118,7 @@ export const useCampStore = defineStore('camp', () => {
     })
     if (error) throw new Error(`合宿参加登録に失敗しました: ${error.message}`)
 
-    // 参加登録後は参加者リストのキャッシュに自分を追加
-    const participantsKey = qk.camps.participants(campId)
-    queryClient.setQueryData<User[]>(participantsKey, (participants) => {
-      if (!participants) return participants
-      if (participants.some((participant) => participant.id === userStore.user.id)) {
-        return participants
-      }
-      return [...participants, userStore.user]
-    })
-    await invalidateDashboard(campId)
+    await invalidateRegistration(campId)
   }
 
   const unregister = async (campId: number) => {
@@ -136,12 +127,7 @@ export const useCampStore = defineStore('camp', () => {
     })
     if (error) throw new Error(`合宿参加取り消しに失敗しました: ${error.message}`)
 
-    // 参加取り消し後は参加者リストのキャッシュから自分を除外
-    const participantsKey = qk.camps.participants(campId)
-    queryClient.setQueryData<User[]>(participantsKey, (participants) =>
-      participants?.filter((participant) => participant.id !== userStore.user.id),
-    )
-    await invalidateDashboard(campId)
+    await invalidateRegistration(campId)
   }
 
   // 指定した合宿がユーザーにとって操作可能かどうかを判定
