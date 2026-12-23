@@ -22,9 +22,9 @@ const isRegistered = computed(() => campStore.hasRegisteredLatest)
 // 質問グループ一覧
 const { data: questionGroups } = useQuery({
   queryKey: computed(() => qk.camps.questionGroups(displayCamp.value.id)),
-  queryFn: async ({ queryKey: [, , campId] }) => {
+  queryFn: async () => {
     const { data, error } = await apiClient.GET('/api/camps/{campId}/question-groups', {
-      params: { path: { campId } },
+      params: { path: { campId: displayCamp.value.id } },
     })
     if (error) throw new Error(`質問グループ情報の取得に失敗しました: ${error.message}`)
     return data
@@ -38,9 +38,9 @@ const {
   isFetching: isFetchingDashboard,
 } = useQuery({
   queryKey: computed(() => qk.camps.dashboard(displayCamp.value.id)),
-  queryFn: async ({ queryKey: [, , campId] }) => {
+  queryFn: async () => {
     const { data, error, response } = await apiClient.GET('/api/camps/{campId}/me', {
-      params: { path: { campId } },
+      params: { path: { campId: displayCamp.value.id } },
     })
     // 404 は未参加を表すため、成功扱いで空のダッシュボードを返す。
     if (response.status === 404) return null
