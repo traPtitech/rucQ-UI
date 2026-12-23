@@ -58,7 +58,8 @@ const answersMap = reactive<Record<number, AnswerData>>({})
 const originalMap = reactive<Record<number, AnswerData>>({})
 
 // getMyAnswers の結果をリアクティブ変数 answersMap に格納する
-const refreshAnswersMap = async () => {
+const applyAnswers = (myAnswers: Awaited<ReturnType<typeof getMyAnswers>>) => {
+  isAnswered.value = myAnswers.length > 0
   for (const question of props.questionGroup.questions) {
     switch (question.type) {
       case 'free_text':
@@ -74,8 +75,6 @@ const refreshAnswersMap = async () => {
     }
   }
 
-  const myAnswers = await getMyAnswers()
-  isAnswered.value = myAnswers.length > 0
   for (const answer of myAnswers) {
     switch (answer.type) {
       case 'free_text': {
@@ -104,6 +103,21 @@ const refreshAnswersMap = async () => {
   Object.assign(originalMap, structuredClone(toRaw(answersMap)))
 
   isReady.value = true
+}
+
+const answersCurrent = ref(false)
+const refreshAnswersMap = async () => {
+  answersCurrent.value = false
+  const cached = queryClient.getQueryData<Awaited<ReturnType<typeof getMyAnswers>>>(
+    qk.me.questionGroupAnswers(props.questionGroup.id),
+  )
+  if (cached) applyAnswers(cached)
+  applyAnswers(await getMyAnswers())
+  answersCurrent.value = true
+  if (!isAnswered.value && isOperable.value) {
+    // まだ回答が一つも存在せず、かつ操作可能な場合デフォルトで編集モードにする
+    inEditMode.value = true
+  }
 }
 
 // 質問配列を 1 列 / 2 列ユニットに整形する
@@ -144,7 +158,8 @@ const allChecked = computed(() =>
 
 // 回答受付中の質問が 1 つ以上存在するか。もし false ならばそもそも編集モードに入れない
 const isEditable = computed(
-  () => campStore.hasRegisteredLatest && props.questionGroup.questions.some((q) => q.isOpen),
+  () =>
+    answersCurrent.value && isOperable.value && props.questionGroup.questions.some((q) => q.isOpen),
 )
 
 // 回答が変更されたかどうかを判定

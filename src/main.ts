@@ -1,3 +1,4 @@
+import { AuthenticationError } from '@/api/apiClient'
 import { createApp } from 'vue'
 import router from '@/router'
 import { createPinia } from 'pinia'
@@ -15,6 +16,7 @@ import '@fontsource-variable/reddit-sans' // 'Reddit Sans Variable'
 import '@fontsource-variable/roboto' // 'Roboto Variable'
 
 import App from './App.vue'
+import { startupError, finishLogin, handleStartupError } from './lib/startup'
 
 // eslint-disable-next-line @typescript-eslint/no-unsafe-argument
 const app = createApp(App)
@@ -30,12 +32,6 @@ app.use(vuetify)
 app.use(VueQueryPlugin, { queryClient })
 
 async function initializeApp() {
-  if (window.location.pathname === '/login') {
-    alert('ログインされました！ トップページにリダイレクトします')
-    window.location.href = '/'
-    return
-  }
-
   if (import.meta.env.DEV && import.meta.env.MODE === 'msw') {
     const controller = navigator.serviceWorker.controller
 
@@ -56,21 +52,46 @@ async function initializeApp() {
   }
 
   try {
-    await restorePromise // キャッシュの読み込み
-    const userStore = useUserStore()
-    const campStore = useCampStore()
-    await userStore.initUser()
-    await campStore.initCamp()
+    await restorePromise
   } catch (error) {
+    // キャッシュを復元できない場合も API から初期化する。
     console.error(error)
   }
 
-  if (__COMMIT_HASH__) {
-    console.log(`Commit Hash: ${__COMMIT_HASH__}`)
+  await useUserStore().initUser()
+  const campStore = useCampStore()
+  const { campname } = router.resolve(location.pathname).params
+  const knownCamp = campStore.allCamps.some((camp) => camp.displayId === campname)
+  const refresh = campStore.refreshCamp()
+  if (knownCamp) {
+    // 既知の合宿はすぐに閲覧可能にする。参加登録は確認が済むまで待つ。
+    void refresh.catch((error: unknown) => {
+      if (error instanceof AuthenticationError) handleStartupError(error)
+      else console.error(error)
+    })
+  } else {
+    // 未知の URL や空の一覧では、最新情報を取得してから行き先を決める。
+    try {
+      await refresh
+    } catch (error) {
+      if (
+        error instanceof AuthenticationError ||
+        !campStore.allCamps.length ||
+        (campname && !campStore.allCamps.some((camp) => camp.displayId === campname))
+      )
+        throw error
+    }
   }
-
+  finishLogin(router.options.history)
   app.use(router)
   app.mount('#app')
+
+  if (typeof __COMMIT_HASH__ !== 'undefined' && __COMMIT_HASH__) {
+    console.log(`Commit Hash: ${__COMMIT_HASH__}`)
+  }
 }
 
-initializeApp().catch(console.error)
+initializeApp().catch((error: unknown) => {
+  handleStartupError(error)
+  if (startupError.value) app.mount('#app')
+})

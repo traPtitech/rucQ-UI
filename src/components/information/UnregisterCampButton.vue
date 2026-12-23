@@ -3,24 +3,29 @@ import { ref } from 'vue'
 import UserIcon from '@/components/generic/UserIcon.vue'
 import { useCampStore } from '@/store'
 
+const props = defineProps<{ campId: number }>()
+const busy = ref(false)
+const failed = ref(false)
 const campStore = useCampStore()
 
 const dialog = ref(false)
-const shouldUnregister = ref(false)
-
-const confirmUnregistration = () => {
-  dialog.value = false
-  shouldUnregister.value = true
+const openDialog = () => {
+  failed.value = false
+  dialog.value = true
 }
 
-const executeUnregistration = async () => {
-  if (!shouldUnregister.value) return
-  shouldUnregister.value = false
-
+const confirmUnregistration = async () => {
+  if (busy.value) return
+  busy.value = true
+  failed.value = false
   try {
-    await campStore.unregister(campStore.latestCamp.id)
+    await campStore.unregister(props.campId)
+    dialog.value = false
   } catch (error) {
-    console.error('参加取り消しの処理でエラーが発生しました:', error)
+    console.error(error)
+    failed.value = true
+  } finally {
+    busy.value = false
   }
 }
 </script>
@@ -38,24 +43,29 @@ const executeUnregistration = async () => {
         <span>参加登録済み</span>
       </div>
 
-      <v-btn color="error" variant="outlined" size="small" class="text-none" @click="dialog = true">
+      <v-btn color="error" variant="outlined" size="small" class="text-none" @click="openDialog">
         参加を取り消す
       </v-btn>
     </div>
   </v-card>
 
-  <v-dialog v-model="dialog" width="400" @after-leave="executeUnregistration">
+  <v-dialog v-model="dialog" width="400" :persistent="busy">
     <v-card>
       <v-card-title class="text-h6 font-weight-bold"> 参加取り消しの確認 </v-card-title>
 
       <v-card-text class="pb-2">
         <p class="text-body-1 mb-0">この合宿への参加を取り消しますか？</p>
+        <v-alert v-if="failed" type="error" class="mt-2"
+          >参加取り消しに失敗しました。もう一度お試しください。</v-alert
+        >
       </v-card-text>
 
       <v-card-actions class="pa-4 pt-2">
         <v-spacer />
-        <v-btn variant="text" class="text-none" @click="dialog = false"> キャンセル </v-btn>
-        <v-btn color="error" class="text-none ml-2" @click="confirmUnregistration">
+        <v-btn variant="text" class="text-none" :disabled="busy" @click="dialog = false">
+          キャンセル
+        </v-btn>
+        <v-btn color="error" class="text-none ml-2" :loading="busy" @click="confirmUnregistration">
           参加を取り消す
         </v-btn>
       </v-card-actions>

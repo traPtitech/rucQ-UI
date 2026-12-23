@@ -1,12 +1,15 @@
 <script setup lang="ts">
+import HeaderButton from '@/components/layout/HeaderButton.vue'
 import BackgroundPattern from '@/components/generic/BackgroundPattern.vue'
 </script>
 
 <template>
+  <header-button floating />
   <background-pattern variant="primary" />
   <div :class="$style.container">
     <h1 :class="$style.title">Not Found</h1>
-    <h2 :class="$style.path">{{ decodeURI($route.path) }}</h2>
+    <h2 :class="$style.path">{{ $route.path }}</h2>
+    <v-btn class="mt-6" prepend-icon="mdi-arrow-left" to="/?back=true">トップページに戻る</v-btn>
   </div>
 </template>
 
@@ -26,6 +29,8 @@ import BackgroundPattern from '@/components/generic/BackgroundPattern.vue'
 }
 
 .path {
+  max-width: 90vw;
+  overflow-wrap: anywhere;
   padding: 0px 20px;
   font-size: 24px;
   font-family: 'M PLUS Code Latin Variable';

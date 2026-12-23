@@ -57,14 +57,27 @@ const {
 const isReady = computed(() => !(isPendingDashboard.value || isFetchingDashboard.value))
 
 // 参加登録が可能な状態かどうかを判定
-const isRegisteredOpen = displayCamp.isRegistrationOpen
+const isRegisteredOpen = computed(() => {
+  const latest = campStore.allCamps[0]
+  return latest?.id === displayCamp.id && latest.isRegistrationOpen
+})
+const retryRegistration = () => campStore.refreshCamp().catch(console.error)
 </script>
 
 <template>
   <div v-if="questionGroups" :class="$style.container">
     <div v-if="isRegisteredOpen">
-      <unregister-camp-button v-if="isRegistered" />
-      <register-camp-button v-else />
+      <v-progress-linear
+        v-if="campStore.registrationState === 'checking'"
+        indeterminate
+        aria-label="参加状況を確認中"
+      />
+      <v-alert v-else-if="campStore.registrationState === 'error'" type="warning">
+        参加状況を確認できませんでした。
+        <v-btn variant="text" @click="retryRegistration">再試行</v-btn>
+      </v-alert>
+      <unregister-camp-button v-else-if="isRegistered" :camp-id="displayCamp.id" />
+      <register-camp-button v-else :camp-id="displayCamp.id" />
     </div>
     <room-info v-if="dashboard?.room" :room="dashboard?.room" />
     <payment-info v-else :is-ready="isReady" :payment="dashboard?.payment" />
