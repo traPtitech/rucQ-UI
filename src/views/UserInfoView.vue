@@ -67,17 +67,19 @@ const retryRegistration = () => campStore.refreshCamp().catch(console.error)
 <template>
   <div v-if="questionGroups" :class="$style.container">
     <div v-if="isRegisteredOpen">
-      <v-progress-circular
-        v-if="campStore.registrationState === 'checking'"
-        indeterminate
-        color="primary"
-        size="32"
-        class="d-block mx-auto my-3"
-        aria-label="参加状況を確認中"
-      />
+      <div v-if="campStore.registrationState === 'checking'" :class="$style.registrationLoading">
+        <div :class="$style.hiddenCard" inert aria-hidden="true">
+          <register-camp-button />
+        </div>
+        <div :class="$style.loadingSpinner">
+          <v-progress-circular indeterminate color="primary" size="32" aria-label="参加状況を確認中" />
+        </div>
+      </div>
       <v-alert v-else-if="campStore.registrationState === 'error'" type="warning">
         参加状況を確認できませんでした。
-        <v-btn variant="text" @click="retryRegistration">再試行</v-btn>
+        <template #append>
+          <v-btn variant="text" @click="retryRegistration">再試行</v-btn>
+        </template>
       </v-alert>
       <unregister-camp-button v-else-if="isRegistered" />
       <register-camp-button v-else />
@@ -96,6 +98,23 @@ const retryRegistration = () => campStore.refreshCamp().catch(console.error)
 </template>
 
 <style module>
+.registrationLoading {
+  position: relative;
+  display: flow-root;
+}
+
+.hiddenCard {
+  visibility: hidden;
+  display: flow-root;
+}
+
+.loadingSpinner {
+  position: absolute;
+  inset: 24px 0 16px;
+  display: grid;
+  place-items: center;
+}
+
 .heading {
   font-size: 16px;
   font-weight: bold;
