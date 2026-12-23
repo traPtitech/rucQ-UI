@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import CacheResetDialog from '@/components/layout/cache/CacheResetDialog.vue'
-import { startupError } from '@/lib/startup'
+import { startupError } from '@/lib/auth'
 import StartupErrorView from '@/views/StartupErrorView.vue'
 </script>
 

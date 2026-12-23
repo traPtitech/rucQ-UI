@@ -2,7 +2,8 @@ import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import type { components } from '@/api/schema'
 import { apiClient } from '@/api/apiClient'
-import { useQueryClient } from '@tanstack/vue-query'
+import { isLoginAttempt } from '@/lib/auth'
+import { queryOptions, useQueryClient } from '@tanstack/vue-query'
 import { qk } from '@/api/queries/keys'
 
 type User = components['schemas']['UserResponse']
@@ -13,45 +14,29 @@ export const useUserStore = defineStore('user', () => {
   const queryClient = useQueryClient()
 
   const initUser = async () => {
-    const data = await queryClient.ensureQueryData({
-      networkMode: 'always',
+    const options = queryOptions({
       queryKey: qk.me.all,
+      networkMode: 'always',
+      staleTime: 0,
+      gcTime: Infinity,
       queryFn: async () => {
-        const { data, error, response } = await apiClient.GET('/api/me', {
-          redirect: 'manual',
-        })
-
-        // Temporary Redirect の場合、手動でリダイレクト処理を行う
-        if (response.type === 'opaqueredirect') {
-          if (import.meta.env.DEV) {
-            // 開発環境の場合、/login にリダイレクトしても traQ 認証が挟まるわけではない
-            // 無限ループしてしまうので、Cookie が適切に設定されているかどうかの確認を求め、
-            // ここでアプリケーションを終了する
-            alert(
-              [
-                '開発環境から Staging / Production API へのアクセスを試み、ログインに失敗しました。',
-                'Cookie が環境変数として正しく設定されていないか、古すぎる可能性があります。',
-              ].join(''),
-            )
-            return new Promise<never>(() => {
-              // アプリの初期化を中断
-            })
-          }
-
-          window.location.href = '/login'
-          return new Promise<never>(() => {
-            // ユーザーにエラー表示をさせないよう、解決しない Promise を返す
-          })
-        }
-
+        const { data, error } = await apiClient.GET('/api/me')
         if (error) throw new Error(`ユーザー情報の取得に失敗しました: ${error.message}`)
         return data
       },
-      staleTime: 0,
-      gcTime: Infinity,
-      revalidateIfStale: true,
     })
-    user.value = data
+    const cached = queryClient.getQueryData<User>(qk.me.all)
+    // ログイン直後は認証を確認してからループ防止用の目印を消す。
+    if (cached !== undefined && !isLoginAttempt()) {
+      user.value = cached
+      void queryClient
+        .query(options)
+        .then((data) => (user.value = data))
+        .catch(console.error)
+      return
+    }
+
+    user.value = await queryClient.query(options)
   }
 
   return {
