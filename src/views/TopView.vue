@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ErrorView from '@/views/ErrorView.vue'
 import HeaderButton from '@/components/layout/HeaderButton.vue'
 import { useCampStore } from '@/store'
 import { storeToRefs } from 'pinia'
@@ -34,9 +35,13 @@ const openCamp = async (camp: Camp) => {
 
 <template>
   <header-button floating />
-  <background-pattern variant="primary" />
-  <div :class="$style.container">
-    <template v-if="latestCamp">
+  <error-view
+    v-if="!latestCamp"
+    message="最新の合宿が見つかりませんでした。管理者にお問い合わせください"
+  />
+  <template v-else>
+    <background-pattern variant="primary" />
+    <div :class="$style.container">
       <img :src="`/logo/logo-white.svg`" :class="$style.logo" />
       <v-card :class="$style.panel" link elevation="2" @click="openCamp(latestCamp)">
         <div :class="$style.panelTitle">
@@ -71,17 +76,9 @@ const openCamp = async (camp: Camp) => {
           </v-card>
         </div>
       </div>
-    </template>
-    <template v-else>
-      <img :src="`/logo/logo-white.svg`" style="width: 200px" />
-      <div>
-        <v-alert type="error" :class="$style.alert">
-          最新の合宿が見つかりませんでした。管理者にお問い合わせください
-        </v-alert>
-      </div>
-    </template>
-    <span :class="$style.version">{{ `rucQ-UI v${version}` }}</span>
-  </div>
+      <span :class="$style.version">{{ `rucQ-UI v${version}` }}</span>
+    </div>
+  </template>
 </template>
 
 <style module>
@@ -133,10 +130,6 @@ const openCamp = async (camp: Camp) => {
 
 .titleText {
   font-weight: bold;
-}
-
-.alert {
-  margin-top: 40px;
 }
 
 .archives {

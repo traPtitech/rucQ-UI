@@ -21,6 +21,16 @@ import { AuthenticationError, isLoginAttempt, startupError } from './lib/auth'
 const app = createApp(App)
 const pinia = createPinia()
 
+// 画面の表示に失敗した場合も、再試行とキャッシュ削除を案内する。
+const showApplicationError = (error: unknown) => {
+  console.error(error)
+  if (!startupError.value) {
+    startupError.value = '画面を表示できませんでした。再試行するか、キャッシュを削除してください。'
+  }
+}
+app.config.errorHandler = showApplicationError
+router.onError(showApplicationError)
+
 if (import.meta.env.DEV) {
   // 開発時だけ用いるtanstack queryのdevtools, キャッシュの中身が見れる
   app.component('VueQueryDevtools', VueQueryDevtools)
